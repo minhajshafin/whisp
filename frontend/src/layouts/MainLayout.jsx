@@ -3,7 +3,7 @@ import Navbar from "@/components/Navbar";
 
 export default function MainLayout() {
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors">
+    <div className="min-h-screen text-foreground transition-colors">
       <Navbar />
       <main className="max-w-4xl mx-auto px-4 py-6">
         <Outlet />

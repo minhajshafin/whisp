@@ -9,7 +9,7 @@ export default function ProfileHeader({
   onEditProfile,
 }) {
   return (
-    <Card className="mb-6">
+    <Card className="mb-6 neo-card-dot">
       <CardContent className="pt-6">
         <div className="flex flex-col md:flex-row gap-6">
           {/* Avatar */}

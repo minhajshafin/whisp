@@ -26,10 +26,14 @@ const Login = () => {
     setResendLoading(true);
     setResendSuccess(false);
     try {
-      await axiosInstance.post("/auth/resend-verification", { email: formData.email });
+      await axiosInstance.post("/auth/resend-verification", {
+        email: formData.email,
+      });
       setResendSuccess(true);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to resend verification email");
+      setError(
+        err.response?.data?.message || "Failed to resend verification email"
+      );
     } finally {
       setResendLoading(false);
     }
@@ -56,37 +60,48 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <Card className="w-full max-w-md shadow-lg">
-        <CardContent className="p-6 space-y-4">
-          <h2 className="text-2xl font-semibold text-center">Welcome Back</h2>
-          
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-zinc-50 dark:bg-zinc-950">
+      {/* Subtle gradient accent */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.05),transparent_50%)]"></div>
+
+      <Card className="w-full max-w-md shadow-sm z-10 neo-card-dot animate-scale-in">
+        <CardContent className="p-8 space-y-6">
+          {/* Logo and Title */}
+          <div className="text-center space-y-3">
+            <div className="text-4xl mb-2 opacity-60">🕊️</div>
+            <h2 className="text-2xl font-semibold text-neo-primary">
+              Welcome Back
+            </h2>
+            <p className="text-xs text-neo-muted">Sign in to your account</p>
+          </div>
+
           {error && (
-            <Alert variant={needsVerification ? "default" : "destructive"}>
-              <AlertDescription>
-                {error}
-              </AlertDescription>
+            <Alert
+              variant={needsVerification ? "default" : "destructive"}
+              className="animate-scale-in text-xs py-2"
+            >
+              <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 
           {needsVerification && (
-            <Alert>
-              <Mail className="h-4 w-4" />
+            <Alert className="animate-scale-in accent-border bg-violet-50/50 dark:bg-violet-950/20 text-xs py-2">
+              <Mail className="h-3.5 w-3.5" />
               <AlertDescription>
                 Please check your email for the verification link.
                 {resendSuccess ? (
-                  <span className="block mt-2 text-green-600 font-medium">
-                    Verification email sent! Please check your inbox.
+                  <span className="block mt-1.5 text-green-600 dark:text-green-400 font-medium">
+                    ✓ Verification email sent
                   </span>
                 ) : (
                   <Button
                     variant="link"
                     size="sm"
-                    className="p-0 h-auto mt-2"
+                    className="p-0 h-auto mt-1.5 text-violet-600 dark:text-violet-400 text-xs"
                     onClick={handleResendVerification}
                     disabled={resendLoading}
                   >
-                    {resendLoading ? "Sending..." : "Resend verification email"}
+                    {resendLoading ? "Sending..." : "Resend verification →"}
                   </Button>
                 )}
               </AlertDescription>
@@ -94,37 +109,59 @@ const Login = () => {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <Label htmlFor="email">Email</Label>
+            <div className="space-y-2">
+              <Label
+                htmlFor="email"
+                className="text-xs font-medium text-neo-secondary"
+              >
+                Email
+              </Label>
               <Input
                 id="email"
                 name="email"
                 type="email"
                 value={formData.email}
                 onChange={handleChange}
+                className="h-9 neo-border bg-transparent focus:border-zinc-400/40 dark:focus:border-zinc-500/40 transition-all text-sm text-neo-primary"
+                placeholder="your@email.com"
                 required
               />
             </div>
-            <div>
-              <Label htmlFor="password">Password</Label>
+            <div className="space-y-2">
+              <Label
+                htmlFor="password"
+                className="text-xs font-medium text-neo-secondary"
+              >
+                Password
+              </Label>
               <Input
                 id="password"
                 name="password"
                 type="password"
                 value={formData.password}
                 onChange={handleChange}
+                className="h-9 neo-border bg-transparent focus:border-zinc-400/40 dark:focus:border-zinc-500/40 transition-all text-sm text-neo-primary"
+                placeholder="••••••••"
                 required
               />
             </div>
-            <Button type="submit" className="w-full">
-              Login
+            <Button
+              type="submit"
+              className="w-full h-9 btn-glass-mono text-sm font-medium disabled:opacity-50"
+            >
+              Sign In
             </Button>
           </form>
 
-          <p className="text-sm text-center text-gray-600">
+          <div className="my-4 h-px bg-transparent"></div>
+
+          <p className="text-center text-xs text-neo-muted">
             Don't have an account?{" "}
-            <Link to="/register" className="text-blue-500 hover:underline">
-              Sign up
+            <Link
+              to="/register"
+              className="accent-primary hover:underline font-medium transition-all"
+            >
+              Create one
             </Link>
           </p>
         </CardContent>

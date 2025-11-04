@@ -105,58 +105,129 @@ export default function Timeline() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="max-w-2xl mx-auto px-4 py-6">
+        {/* Skeleton header */}
+        <div className="flex items-center justify-between mb-6 animate-slide-up">
+          <div>
+            <div className="h-8 w-32 skeleton mb-2"></div>
+            <div className="h-4 w-48 skeleton"></div>
+          </div>
+          <div className="h-8 w-24 skeleton rounded-full"></div>
+        </div>
+
+        {/* Skeleton composer */}
+        <div className="mb-6 neo-card-dot p-5 animate-slide-up stagger-1">
+          <div className="h-24 skeleton mb-3"></div>
+          <div className="flex justify-between items-center">
+            <div className="h-8 w-20 skeleton rounded-full"></div>
+            <div className="h-8 w-24 skeleton rounded-full"></div>
+          </div>
+        </div>
+
+        {/* Skeleton posts */}
+        {[1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className={`mb-4 neo-card-dot p-5 animate-slide-up stagger-${
+              i + 1
+            }`}
+          >
+            <div className="flex items-start gap-3 mb-3">
+              <div className="w-10 h-10 skeleton rounded-full"></div>
+              <div className="flex-1">
+                <div className="h-4 w-32 skeleton mb-1"></div>
+                <div className="h-3 w-24 skeleton"></div>
+              </div>
+            </div>
+            <div className="space-y-2 mb-3">
+              <div className="h-4 skeleton"></div>
+              <div className="h-4 w-5/6 skeleton"></div>
+            </div>
+            <div className="flex gap-2 pt-3">
+              <div className="h-8 w-16 skeleton rounded-full"></div>
+              <div className="h-8 w-16 skeleton rounded-full"></div>
+              <div className="h-8 w-12 skeleton rounded-full"></div>
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold">Timeline</h1>
+    <div className="max-w-2xl mx-auto px-4 py-6 smooth-scroll relative">
+      {/* Floating decorative orbs */}
+      <div
+        className="floating-orb w-64 h-64 top-10 -left-32"
+        style={{ animationDelay: "0s" }}
+      ></div>
+      <div
+        className="floating-orb w-48 h-48 top-96 -right-24"
+        style={{ animationDelay: "5s" }}
+      ></div>
+      <div
+        className="floating-orb w-56 h-56 bottom-20 -left-28"
+        style={{ animationDelay: "10s" }}
+      ></div>
+
+      <div className="flex items-center justify-between mb-6 animate-slide-up">
+        <div>
+          <h1 className="text-2xl font-semibold text-neo-primary mb-1">
+            Timeline
+          </h1>
+          <p className="text-xs text-neo-muted">What's happening now</p>
+        </div>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           onClick={handleRefresh}
           disabled={isRefreshing}
-          className="gap-2"
+          className="gap-2 h-8 px-3 hover:bg-zinc-100 dark:hover:bg-zinc-900 btn-neo"
         >
           <RefreshCw
-            className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
+            className={`h-3.5 w-3.5 text-neo-muted ${
+              isRefreshing ? "animate-spin" : ""
+            }`}
           />
-          Refresh
+          <span className="text-xs text-neo-secondary">Refresh</span>
         </Button>
       </div>
 
-      <WhisperComposer
-        onSubmit={handleCreateWhisper}
-        isSubmitting={isSubmitting}
-      />
+      <div className="animate-slide-up stagger-1">
+        <WhisperComposer
+          onSubmit={handleCreateWhisper}
+          isSubmitting={isSubmitting}
+        />
+      </div>
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-6 animate-scale-in">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {whispers.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-muted-foreground text-lg mb-2">No whispers yet</p>
-          <p className="text-sm text-muted-foreground">
-            Be the first to share something or add some friends!
+        <div className="text-center py-16 animate-slide-up stagger-2">
+          <div className="mb-4 text-4xl opacity-30">🕊️</div>
+          <p className="text-neo-muted text-sm mb-1">No whispers yet</p>
+          <p className="text-xs text-neo-muted">
+            Share something or connect with friends
           </p>
         </div>
       ) : (
-        <div>
-          {whispers.map((whisper) => (
-            <WhisperCard
+        <div className="space-y-0">
+          {whispers.map((whisper, index) => (
+            <div
               key={whisper._id}
-              whisper={whisper}
-              onLike={handleLike}
-              onDislike={handleDislike}
-              currentUserId={user._id}
-            />
+              className={`animate-slide-up stagger-${Math.min(index + 2, 5)}`}
+            >
+              <WhisperCard
+                whisper={whisper}
+                onLike={handleLike}
+                onDislike={handleDislike}
+                currentUserId={user._id}
+              />
+            </div>
           ))}
         </div>
       )}

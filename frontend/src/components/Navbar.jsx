@@ -1,11 +1,19 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useContext, useState } from "react";
 import { AuthContext } from "@/context/AuthContext";
 import axiosInstance from "@/api/axiosInstance";
+import {
+  Search,
+  User,
+  LogOut,
+  Settings as SettingsIcon,
+  Users,
+} from "lucide-react";
 
 const Navbar = () => {
   const { user, logout } = useContext(AuthContext);
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchId, setSearchId] = useState("");
   const [searchError, setSearchError] = useState("");
   const [isSearching, setIsSearching] = useState(false);
@@ -46,88 +54,121 @@ const Navbar = () => {
   };
 
   return (
-    <nav className="bg-card text-foreground shadow-sm border-b border-border sticky top-0 z-50 transition-colors">
-      <div className="max-w-5xl mx-auto px-4 py-3 flex justify-between items-center">
-        <Link to="/" className="text-2xl font-bold">
-          Whisp 🕊️
-        </Link>
+    <nav className="sticky top-0 z-50 px-4 pt-4">
+      <div className="neo-glass-navbar max-w-6xl mx-auto px-6 py-3">
+        <div className="flex justify-between items-center">
+          {/* Logo */}
+          <Link to="/" className="flex items-center gap-2 group">
+            <span className="text-2xl font-semibold text-neo-primary transition-all">
+              Whisp
+            </span>
+            <span className="text-xl opacity-60 group-hover:opacity-100 transition-opacity">
+              🕊️
+            </span>
+          </Link>
 
-        <div className="flex items-center gap-4">
-          {user && (
-            <div className="relative hidden sm:block">
-              <form onSubmit={handleSearch} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={searchId}
-                  onChange={(e) => setSearchId(e.target.value)}
-                  placeholder="Search by username"
-                  className="px-3 py-1.5 rounded-md border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring/50"
-                  disabled={isSearching}
-                />
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 text-sm rounded-md bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                  disabled={isSearching}
-                >
-                  {isSearching ? "..." : "Search"}
-                </button>
-              </form>
-              {searchError && (
-                <div className="absolute top-full left-0 mt-1 px-3 py-1.5 bg-destructive/10 text-destructive text-sm rounded-md border border-destructive/20 whitespace-nowrap">
-                  {searchError}
+          {/* Search & Navigation */}
+          <div className="flex items-center gap-4">
+            {user && (
+              <>
+                {/* Search Bar */}
+                <div className="relative hidden md:block">
+                  <form onSubmit={handleSearch} className="flex items-center">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neo-muted" />
+                      <input
+                        type="text"
+                        value={searchId}
+                        onChange={(e) => setSearchId(e.target.value)}
+                        placeholder="Search users..."
+                        className="pl-9 pr-3 py-1.5 w-64 neo-input text-neo-primary placeholder:text-neo-muted"
+                        disabled={isSearching}
+                      />
+                    </div>
+                  </form>
+                  {searchError && (
+                    <div className="absolute top-full left-0 mt-2 px-3 py-2 bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 text-xs rounded-lg neo-border animate-scale-in">
+                      {searchError}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          )}
-          {user ? (
-            <>
-              <Link
-                to="/timeline"
-                className="text-foreground/80 hover:text-foreground"
-              >
-                Timeline
-              </Link>
-              <Link
-                to="/friends"
-                className="text-foreground/80 hover:text-foreground"
-              >
-                Friends
-              </Link>
-              <Link
-                to={`/profile/${user._id}`}
-                className="text-foreground/80 hover:text-foreground"
-              >
-                {user.username}
-              </Link>
-              <Link
-                to="/settings"
-                className="text-foreground/80 hover:text-foreground"
-              >
-                Settings
-              </Link>
-              <button
-                onClick={handleLogout}
-                className="text-foreground/80 hover:text-destructive"
-              >
-                Logout
-              </button>
-            </>
-          ) : (
-            <>
-              <Link
-                to="/login"
-                className="text-foreground/80 hover:text-foreground"
-              >
-                Login
-              </Link>
-              <Link
-                to="/register"
-                className="text-foreground/80 hover:text-foreground"
-              >
-                Register
-              </Link>
-            </>
-          )}
+
+                {/* Navigation Links */}
+                <div className="flex items-center gap-1">
+                  <Link
+                    to="/timeline"
+                    className={`px-3 py-1.5 text-xs font-medium rounded-full transition-all text-neo-secondary relative ${
+                      location.pathname === "/timeline"
+                        ? "text-zinc-900 dark:text-zinc-100 nav-active"
+                        : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    Timeline
+                  </Link>
+                  <Link
+                    to="/friends"
+                    className={`px-3 py-1.5 text-xs font-medium rounded-full transition-all flex items-center gap-1.5 text-neo-secondary relative ${
+                      location.pathname === "/friends"
+                        ? "text-zinc-900 dark:text-zinc-100 nav-active"
+                        : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    <Users className="h-3.5 w-3.5" />
+                    Friends
+                  </Link>
+                  <Link
+                    to={`/profile/${user._id}`}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-full transition-all flex items-center gap-1.5 text-neo-secondary relative ${
+                      location.pathname === `/profile/${user._id}`
+                        ? "text-zinc-900 dark:text-zinc-100 nav-active"
+                        : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    <User className="h-3.5 w-3.5" />
+                    {user.username}
+                  </Link>
+                  <Link
+                    to="/settings"
+                    className={`p-1.5 rounded-full transition-all relative ${
+                      location.pathname === "/settings"
+                        ? "nav-active"
+                        : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    <SettingsIcon
+                      className={`h-3.5 w-3.5 ${
+                        location.pathname === "/settings"
+                          ? "text-zinc-900 dark:text-zinc-100"
+                          : "text-neo-muted"
+                      }`}
+                    />
+                  </Link>
+                  <button
+                    onClick={handleLogout}
+                    className="p-1.5 rounded-full hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 transition-all"
+                  >
+                    <LogOut className="h-3.5 w-3.5 text-neo-muted" />
+                  </button>
+                </div>
+              </>
+            )}
+            {!user && (
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/login"
+                  className="px-4 py-1.5 text-xs font-medium rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-all text-neo-secondary"
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/register"
+                  className="px-4 py-1.5 text-xs font-medium rounded-full accent-bg text-white hover:opacity-90 transition-all btn-neo glow-hover"
+                >
+                  Register
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </nav>
