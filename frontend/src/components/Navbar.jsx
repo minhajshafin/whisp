@@ -8,6 +8,7 @@ import {
   LogOut,
   Settings as SettingsIcon,
   Users,
+  MessageSquare,
 } from "lucide-react";
 
 const Navbar = () => {
@@ -115,6 +116,17 @@ const Navbar = () => {
                   >
                     <Users className="h-3.5 w-3.5" />
                     Friends
+                  </Link>
+                  <Link
+                    to="/messages"
+                    className={`px-3 py-1.5 text-xs font-medium rounded-full transition-all flex items-center gap-1.5 text-neo-secondary relative ${
+                      location.pathname.startsWith("/messages")
+                        ? "text-zinc-900 dark:text-zinc-100 nav-active"
+                        : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    Messages
                   </Link>
                   <Link
                     to={`/profile/${user._id}`}

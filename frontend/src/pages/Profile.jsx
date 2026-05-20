@@ -38,10 +38,8 @@ export default function Profile() {
     const fetchUserWhispers = async () => {
       try {
         setWhispersLoading(true);
-        const res = await axiosInstance.get("/whispers");
-        // Filter whispers by this user
-        const userWhispers = res.data.filter((w) => w.user?._id === id);
-        setWhispers(userWhispers);
+        const res = await axiosInstance.get(`/whispers/user/${id}`);
+        setWhispers(res.data);
       } catch (err) {
         console.error("Failed to load whispers:", err);
       } finally {
@@ -86,6 +84,14 @@ export default function Profile() {
   const handleUnfriend = async () => {
     await axiosInstance.delete(`/friends/${id}`);
     await refreshProfile();
+  };
+
+  const handleCommentUpdate = (whisperId, updatedComments) => {
+    setWhispers((prev) =>
+      prev.map((w) =>
+        w._id === whisperId ? { ...w, comments: updatedComments } : w
+      )
+    );
   };
 
   const handleLike = async (whisperId) => {
@@ -191,7 +197,7 @@ export default function Profile() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6">
+    <div className="max-w-4xl mx-auto px-4 py-6">
       <ProfileHeader
         profile={profile}
         isOwnProfile={isOwnProfile}
@@ -262,6 +268,7 @@ export default function Profile() {
               onLike={handleLike}
               onDislike={handleDislike}
               currentUserId={currentUser._id}
+              onCommentUpdate={handleCommentUpdate}
             />
           ))}
         </div>

@@ -87,6 +87,34 @@ export const getWhispers = async (req, res) => {
   }
 };
 
+// Get whispers by a specific user (public route)
+export const getWhispersByUser = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const whispers = await Whisper.find({ user: userId })
+      .sort({ createdAt: -1 })
+      .populate("user", "username avatar");
+
+    const enriched = whispers.map((w) => ({
+      _id: w._id,
+      content: w.content,
+      user: w.user,
+      likes: w.likes,
+      dislikes: w.dislikes,
+      likeCount: w.likes.length,
+      dislikeCount: w.dislikes.length,
+      points: w.likes.length - w.dislikes.length,
+      comments: w.comments,
+      createdAt: w.createdAt,
+    }));
+
+    res.status(200).json(enriched);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Failed to fetch user whispers" });
+  }
+};
+
 // Timeline feed for logged-in user
 export const getTimeline = async (req, res) => {
   try {

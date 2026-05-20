@@ -1,5 +1,6 @@
-import { useState, useEffect, useContext } from "react";
+import { useState, useContext } from "react";
 import { AuthContext } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import axiosInstance from "@/api/axiosInstance";
 
 export default function Settings() {
@@ -33,37 +34,8 @@ export default function Settings() {
   const [deleteErr, setDeleteErr] = useState("");
   const [deleteMsg, setDeleteMsg] = useState("");
 
-  // Theme
-  const [theme, setTheme] = useState(() => {
-    if (typeof window !== "undefined")
-      return localStorage.getItem("theme") || "system";
-    return "system";
-  });
-
-  const applyTheme = (value) => {
-    setTheme(value);
-    if (typeof window === "undefined") return;
-    localStorage.setItem("theme", value);
-    const prefersDark =
-      window.matchMedia &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const root = window.document.documentElement;
-    if (value === "dark" || (value === "system" && prefersDark))
-      root.classList.add("dark");
-    else root.classList.remove("dark");
-  };
-
-  useEffect(() => {
-    applyTheme(theme);
-    if (theme === "system") {
-      const mql = window.matchMedia("(prefers-color-scheme: dark)");
-      const handler = () => {
-        if (localStorage.getItem("theme") === "system") applyTheme("system");
-      };
-      mql.addEventListener("change", handler);
-      return () => mql.removeEventListener("change", handler);
-    }
-  }, [theme]);
+  // Theme — delegated to ThemeContext
+  const { theme, setTheme } = useTheme();
 
   // Handlers
   const handleProfileChange = (e) => {
@@ -137,7 +109,7 @@ export default function Settings() {
   };
 
   return (
-    <div className="max-w-xl mx-auto px-4 py-8">
+    <div className="max-w-2xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold mb-6">Settings</h1>
 
       {/* Theme */}
@@ -147,7 +119,7 @@ export default function Settings() {
           <select
             className="w-full px-3 py-2 border rounded-md bg-white dark:bg-zinc-900 dark:border-zinc-700"
             value={theme}
-            onChange={(e) => applyTheme(e.target.value)}
+            onChange={(e) => setTheme(e.target.value)}
           >
             <option value="light">Light</option>
             <option value="dark">Dark</option>

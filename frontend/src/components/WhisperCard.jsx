@@ -16,17 +16,20 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import CommentSection from "@/components/CommentSection";
 
 export default function WhisperCard({
   whisper,
   onLike,
   onDislike,
   currentUserId,
+  onCommentUpdate,
 }) {
   const [isLiking, setIsLiking] = useState(false);
   const [isDisliking, setIsDisliking] = useState(false);
   const [justLiked, setJustLiked] = useState(false);
   const [justDisliked, setJustDisliked] = useState(false);
+  const [showComments, setShowComments] = useState(false);
 
   const hasLiked = whisper.likes?.includes(currentUserId);
   const hasDisliked = whisper.dislikes?.includes(currentUserId);
@@ -178,7 +181,12 @@ export default function WhisperCard({
         <Button
           variant="ghost"
           size="sm"
-          className="gap-1.5 h-8 px-2.5 ml-auto hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
+          onClick={() => setShowComments((prev) => !prev)}
+          className={`gap-1.5 h-8 px-2.5 ml-auto transition-colors ${
+            showComments
+              ? "bg-zinc-100 dark:bg-zinc-900"
+              : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+          }`}
         >
           <MessageCircle className="h-3.5 w-3.5 text-neo-muted" />
           <span className="text-xs font-medium text-neo-secondary">
@@ -186,6 +194,17 @@ export default function WhisperCard({
           </span>
         </Button>
       </CardFooter>
+
+      {showComments && (
+        <CommentSection
+          whisperId={whisper._id}
+          comments={whisper.comments || []}
+          currentUserId={currentUserId}
+          onCommentUpdate={(updated) =>
+            onCommentUpdate && onCommentUpdate(whisper._id, updated)
+          }
+        />
+      )}
     </Card>
   );
 }

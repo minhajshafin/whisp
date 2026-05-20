@@ -2,6 +2,7 @@ import express from "express";
 import {
   createWhisper,
   getWhispers,
+  getWhispersByUser,
   getTimeline,
   likeWhisper,
   dislikeWhisper,
@@ -20,10 +21,11 @@ import { protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// Public route
+// Public routes (must be before /:id to avoid param conflicts)
 router.get("/", getWhispers);
+router.get("/user/:userId", getWhispersByUser);
 
-// Protected route
+// Protected routes
 router.post("/", protect, createWhisper);
 router.get("/timeline", protect, getTimeline);
 router.post("/:id/like", protect, likeWhisper);

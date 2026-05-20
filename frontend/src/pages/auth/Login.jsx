@@ -2,18 +2,17 @@ import { useState, useContext } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { AuthContext } from "@/context/AuthContext";
 import axiosInstance from "@/api/axiosInstance";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Mail } from "lucide-react";
+import { Mail, Eye, EyeOff, ArrowRight } from "lucide-react";
 
 const Login = () => {
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [resendSuccess, setResendSuccess] = useState(false);
@@ -26,14 +25,10 @@ const Login = () => {
     setResendLoading(true);
     setResendSuccess(false);
     try {
-      await axiosInstance.post("/auth/resend-verification", {
-        email: formData.email,
-      });
+      await axiosInstance.post("/auth/resend-verification", { email: formData.email });
       setResendSuccess(true);
     } catch (err) {
-      setError(
-        err.response?.data?.message || "Failed to resend verification email"
-      );
+      setError(err.response?.data?.message || "Failed to resend verification email");
     } finally {
       setResendLoading(false);
     }
@@ -44,6 +39,7 @@ const Login = () => {
     setError("");
     setNeedsVerification(false);
     setResendSuccess(false);
+    setLoading(true);
     try {
       const res = await axiosInstance.post("/auth/login", formData);
       const { _id, username, email, token } = res.data || {};
@@ -52,120 +48,161 @@ const Login = () => {
       navigate("/timeline");
     } catch (err) {
       const errorData = err.response?.data;
-      if (errorData?.requiresVerification) {
-        setNeedsVerification(true);
-      }
+      if (errorData?.requiresVerification) setNeedsVerification(true);
       setError(errorData?.message || "Login failed");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-zinc-50 dark:bg-zinc-950">
-      {/* Subtle gradient accent */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.05),transparent_50%)]"></div>
+    <div className="min-h-screen flex">
+      {/* ── Left branding panel (desktop only) ── */}
+      <div className="hidden lg:flex lg:w-1/2 xl:w-3/5 flex-col items-center justify-center relative overflow-hidden bg-zinc-950 border-r border-dashed border-zinc-800 p-16">
+        {/* Dot-matrix background pattern */}
+        <div
+          className="absolute inset-0 opacity-30"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle, rgba(255,255,255,0.15) 1px, transparent 1px)",
+            backgroundSize: "28px 28px",
+          }}
+        />
+        {/* Subtle radial glow */}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(139,92,246,0.08),transparent_65%)]" />
 
-      <Card className="w-full max-w-md shadow-sm z-10 neo-card-dot animate-scale-in">
-        <CardContent className="p-8 space-y-6">
-          {/* Logo and Title */}
-          <div className="text-center space-y-3">
-            <div className="text-4xl mb-2 opacity-60">🕊️</div>
-            <h2 className="text-2xl font-semibold text-neo-primary">
-              Welcome Back
-            </h2>
-            <p className="text-xs text-neo-muted">Sign in to your account</p>
+        <div className="relative z-10 max-w-md text-center space-y-6">
+          <div className="text-6xl mb-2 animate-slide-up">🕊️</div>
+          <h1 className="text-5xl font-bold text-white tracking-tight animate-slide-up stagger-1">
+            Whisp
+          </h1>
+          <p className="text-zinc-400 text-lg leading-relaxed animate-slide-up stagger-2">
+            A tiny, cozy microblog where short thoughts, memes, and hot takes float by — no drama, just vibes.
+          </p>
+          <div className="neo-dot-divider opacity-30" />
+          <div className="flex justify-center gap-8 text-zinc-500 text-sm animate-slide-up stagger-3">
+            <span>280 chars</span>
+            <span>·</span>
+            <span>Friends only</span>
+            <span>·</span>
+            <span>No algorithm</span>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Right form panel ── */}
+      <div className="flex-1 flex items-center justify-center p-8 bg-zinc-950 lg:bg-black">
+        <div className="w-full max-w-sm space-y-8 animate-scale-in">
+          {/* Mobile logo */}
+          <div className="lg:hidden text-center">
+            <div className="text-4xl mb-2">🕊️</div>
+            <h1 className="text-3xl font-bold text-white">Whisp</h1>
           </div>
 
-          {error && (
-            <Alert
-              variant={needsVerification ? "default" : "destructive"}
-              className="animate-scale-in text-xs py-2"
-            >
+          <div>
+            <h2 className="text-2xl font-semibold text-white mb-1">Welcome back</h2>
+            <p className="text-zinc-500 text-sm">Sign in to your account to continue</p>
+          </div>
+
+          {/* Alerts */}
+          {error && !needsVerification && (
+            <Alert variant="destructive" className="text-xs py-2 animate-scale-in">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
-
           {needsVerification && (
-            <Alert className="animate-scale-in accent-border bg-violet-50/50 dark:bg-violet-950/20 text-xs py-2">
-              <Mail className="h-3.5 w-3.5" />
-              <AlertDescription>
-                Please check your email for the verification link.
-                {resendSuccess ? (
-                  <span className="block mt-1.5 text-green-600 dark:text-green-400 font-medium">
-                    ✓ Verification email sent
-                  </span>
-                ) : (
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="p-0 h-auto mt-1.5 text-violet-600 dark:text-violet-400 text-xs"
-                    onClick={handleResendVerification}
-                    disabled={resendLoading}
-                  >
-                    {resendLoading ? "Sending..." : "Resend verification →"}
-                  </Button>
-                )}
-              </AlertDescription>
-            </Alert>
+            <div className="rounded-lg border border-dashed border-violet-500/40 bg-violet-950/20 p-3 space-y-2 animate-scale-in">
+              <div className="flex items-center gap-2 text-violet-300 text-xs font-medium">
+                <Mail className="h-3.5 w-3.5" />
+                Email not verified
+              </div>
+              <p className="text-zinc-400 text-xs">{error}</p>
+              {resendSuccess ? (
+                <p className="text-emerald-400 text-xs font-medium">✓ Verification email sent</p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  disabled={resendLoading}
+                  className="text-violet-400 hover:text-violet-300 text-xs underline transition-colors disabled:opacity-50"
+                >
+                  {resendLoading ? "Sending..." : "Resend verification email →"}
+                </button>
+              )}
+            </div>
           )}
 
+          {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label
-                htmlFor="email"
-                className="text-xs font-medium text-neo-secondary"
-              >
+            <div className="space-y-1.5">
+              <label htmlFor="email" className="text-xs font-medium text-zinc-400">
                 Email
-              </Label>
-              <Input
+              </label>
+              <input
                 id="email"
                 name="email"
                 type="email"
                 value={formData.email}
                 onChange={handleChange}
-                className="h-9 neo-border bg-transparent focus:border-zinc-400/40 dark:focus:border-zinc-500/40 transition-all text-sm text-neo-primary"
-                placeholder="your@email.com"
+                placeholder="you@example.com"
                 required
+                className="w-full h-10 px-3 rounded-lg bg-zinc-900 border border-zinc-800 text-white text-sm placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600 transition-colors"
               />
             </div>
-            <div className="space-y-2">
-              <Label
-                htmlFor="password"
-                className="text-xs font-medium text-neo-secondary"
-              >
+
+            <div className="space-y-1.5">
+              <label htmlFor="password" className="text-xs font-medium text-zinc-400">
                 Password
-              </Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                value={formData.password}
-                onChange={handleChange}
-                className="h-9 neo-border bg-transparent focus:border-zinc-400/40 dark:focus:border-zinc-500/40 transition-all text-sm text-neo-primary"
-                placeholder="••••••••"
-                required
-              />
+              </label>
+              <div className="relative">
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="••••••••"
+                  required
+                  className="w-full h-10 px-3 pr-10 rounded-lg bg-zinc-900 border border-zinc-800 text-white text-sm placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600 transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((p) => !p)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors"
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
+
             <Button
               type="submit"
-              className="w-full h-9 btn-glass-mono text-sm font-medium disabled:opacity-50"
+              disabled={loading}
+              className="w-full h-10 bg-white text-black text-sm font-semibold hover:bg-zinc-100 transition-colors disabled:opacity-50 rounded-lg gap-2"
             >
-              Sign In
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <span className="h-4 w-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                  Signing in…
+                </span>
+              ) : (
+                <span className="flex items-center gap-2">
+                  Sign In
+                  <ArrowRight className="h-4 w-4" />
+                </span>
+              )}
             </Button>
           </form>
 
-          <div className="my-4 h-px bg-transparent"></div>
-
-          <p className="text-center text-xs text-neo-muted">
-            Don't have an account?{" "}
-            <Link
-              to="/register"
-              className="accent-primary hover:underline font-medium transition-all"
-            >
+          <p className="text-center text-sm text-zinc-500">
+            Don&apos;t have an account?{" "}
+            <Link to="/register" className="text-white font-medium hover:underline transition-colors">
               Create one
             </Link>
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 };
