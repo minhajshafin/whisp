@@ -4,6 +4,9 @@ import {
   getWhispers,
   getWhispersByUser,
   getTimeline,
+  getWhisperById,
+  updateWhisper,
+  deleteWhisper,
   likeWhisper,
   dislikeWhisper,
   addComment,
@@ -21,28 +24,31 @@ import { protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// Public routes (must be before /:id to avoid param conflicts)
-router.get("/", getWhispers);
-router.get("/user/:userId", getWhispersByUser);
+// All whisper endpoints require authentication (strictly friend-based)
+router.use(protect);
 
-// Protected routes
-router.post("/", protect, createWhisper);
-router.get("/timeline", protect, getTimeline);
-router.post("/:id/like", protect, likeWhisper);
-router.post("/:id/dislike", protect, dislikeWhisper);
-router.post("/:id/comment", protect, addComment);
-router.post("/:id/comment/:commentId/reply", protect, replyToComment);
-router.put("/:id/comment/:commentId", protect, editComment);
-router.delete("/:id/comment/:commentId", protect, deleteComment);
-router.post("/:id/comment/:commentId/like", protect, likeComment);
-router.post("/:id/comment/:commentId/dislike", protect, dislikeComment);
-router.put("/:id/comment/:commentId/reply/:replyId", protect, editReply);
-router.delete("/:id/comment/:commentId/reply/:replyId", protect, deleteReply);
-router.post("/:id/comment/:commentId/reply/:replyId/like", protect, likeReply);
-router.post(
-  "/:id/comment/:commentId/reply/:replyId/dislike",
-  protect,
-  dislikeReply
-);
+// Specific paths before /:id to avoid param conflicts
+router.get("/", getWhispers);
+router.get("/timeline", getTimeline);
+router.get("/user/:userId", getWhispersByUser);
+router.post("/", createWhisper);
+
+router.get("/:id", getWhisperById);
+router.put("/:id", updateWhisper);
+router.delete("/:id", deleteWhisper);
+router.post("/:id/like", likeWhisper);
+router.post("/:id/dislike", dislikeWhisper);
+
+router.post("/:id/comment", addComment);
+router.put("/:id/comment/:commentId", editComment);
+router.delete("/:id/comment/:commentId", deleteComment);
+router.post("/:id/comment/:commentId/like", likeComment);
+router.post("/:id/comment/:commentId/dislike", dislikeComment);
+
+router.post("/:id/comment/:commentId/reply", replyToComment);
+router.put("/:id/comment/:commentId/reply/:replyId", editReply);
+router.delete("/:id/comment/:commentId/reply/:replyId", deleteReply);
+router.post("/:id/comment/:commentId/reply/:replyId/like", likeReply);
+router.post("/:id/comment/:commentId/reply/:replyId/dislike", dislikeReply);
 
 export default router;

@@ -1,10 +1,17 @@
-import { useState, useContext } from "react";
-import { AuthContext } from "@/context/AuthContext";
-import { useTheme } from "@/context/ThemeContext";
-import axiosInstance from "@/api/axiosInstance";
+import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "@/context/themeContext";
+import * as userAPI from "@/api/userAPI";
+import UserAvatar from "@/components/UserAvatar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function Settings() {
-  const { user, logout } = useContext(AuthContext);
+  const { user, logout, updateUser } = useAuth();
+  const { theme, setTheme } = useTheme();
 
   // Profile
   const [profile, setProfile] = useState({
@@ -16,7 +23,22 @@ export default function Settings() {
   const [profileErr, setProfileErr] = useState("");
   const [profileLoading, setProfileLoading] = useState(false);
 
-  // Password (stub)
+  // Sync latest profile from backend on mount
+  useEffect(() => {
+    if (!user?._id) return;
+    userAPI
+      .getUserProfile(user._id)
+      .then((res) => {
+        setProfile({
+          username: res.data.username || "",
+          bio: res.data.bio || "",
+          avatar: res.data.avatar || "",
+        });
+      })
+      .catch(() => {});
+  }, [user?._id]);
+
+  // Password
   const [passwords, setPasswords] = useState({
     current: "",
     new: "",
@@ -26,18 +48,31 @@ export default function Settings() {
   const [pwErr, setPwErr] = useState("");
   const [pwLoading, setPwLoading] = useState(false);
 
-  // Email preferences (stub)
-  const [emailPrefs, setEmailPrefs] = useState({ notifications: true });
+  // Blocked users
+  const [blockedUsers, setBlockedUsers] = useState([]);
+  const [blockedLoading, setBlockedLoading] = useState(true);
+  const [blockedErr, setBlockedErr] = useState("");
 
-  // Danger zone (stub)
+  useEffect(() => {
+    const loadBlocked = async () => {
+      try {
+        const res = await userAPI.getBlockedUsers();
+        setBlockedUsers(res.data || []);
+      } catch (err) {
+        setBlockedErr(
+          err.response?.data?.message || "Failed to load blocked users"
+        );
+      } finally {
+        setBlockedLoading(false);
+      }
+    };
+    loadBlocked();
+  }, []);
+
+  // Danger zone
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteErr, setDeleteErr] = useState("");
-  const [deleteMsg, setDeleteMsg] = useState("");
 
-  // Theme — delegated to ThemeContext
-  const { theme, setTheme } = useTheme();
-
-  // Handlers
   const handleProfileChange = (e) => {
     setProfile((p) => ({ ...p, [e.target.name]: e.target.value }));
   };
@@ -48,13 +83,27 @@ export default function Settings() {
     setProfileMsg("");
     setProfileErr("");
     try {
-      await axiosInstance.put("/users/me", profile);
+      const res = await userAPI.updateProfile({
+        username: profile.username.trim(),
+        bio: profile.bio.trim(),
+        avatar: profile.avatar.trim(),
+      });
+      updateUser({
+        username: res.data.username,
+        bio: res.data.bio,
+        avatar: res.data.avatar,
+      });
+      setProfile({
+        username: res.data.username || "",
+        bio: res.data.bio || "",
+        avatar: res.data.avatar || "",
+      });
       setProfileMsg("Profile updated!");
     } catch (err) {
       setProfileErr(err.response?.data?.message || "Failed to update profile");
     } finally {
       setProfileLoading(false);
-      setTimeout(() => setProfileMsg(""), 2000);
+      setTimeout(() => setProfileMsg(""), 2500);
     }
   };
 
@@ -73,34 +122,34 @@ export default function Settings() {
       return;
     }
     try {
-      await axiosInstance.put("/users/me/password", {
-        currentPassword: passwords.current,
-        newPassword: passwords.new,
-      });
+      await userAPI.changePassword(passwords.current, passwords.new);
       setPwMsg("Password changed. Please log in again.");
       setPasswords({ current: "", new: "", confirm: "" });
-      if (typeof logout === "function") logout();
+      logout();
     } catch (err) {
       setPwErr(err.response?.data?.message || "Failed to change password");
     } finally {
       setPwLoading(false);
-      setTimeout(() => setPwMsg(""), 2000);
     }
   };
 
-  const handleEmailPrefChange = (e) => {
-    setEmailPrefs((p) => ({ ...p, [e.target.name]: e.target.checked }));
+  const handleUnblock = async (userId) => {
+    setBlockedErr("");
+    try {
+      await userAPI.unblockUser(userId);
+      setBlockedUsers((prev) => prev.filter((u) => u._id !== userId));
+    } catch (err) {
+      setBlockedErr(err.response?.data?.message || "Failed to unblock user");
+    }
   };
 
   const handleDeleteAccount = async () => {
     if (!window.confirm("Are you sure? This cannot be undone.")) return;
     setDeleteLoading(true);
     setDeleteErr("");
-    setDeleteMsg("");
     try {
-      await axiosInstance.delete("/users/me");
-      setDeleteMsg("Account deleted successfully");
-      if (typeof logout === "function") logout();
+      await userAPI.deleteAccount();
+      logout();
     } catch (err) {
       setDeleteErr(err.response?.data?.message || "Failed to delete account");
     } finally {
@@ -109,174 +158,223 @@ export default function Settings() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-6">Settings</h1>
+    <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
+      <h1 className="text-2xl font-bold text-foreground">Settings</h1>
 
       {/* Theme */}
-      <section className="mb-8">
-        <h2 className="text-lg font-semibold mb-2">Theme</h2>
-        <div className="max-w-xs">
-          <select
-            className="w-full px-3 py-2 border rounded-md bg-white dark:bg-zinc-900 dark:border-zinc-700"
-            value={theme}
-            onChange={(e) => setTheme(e.target.value)}
-          >
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-            <option value="system">System Default</option>
-          </select>
-          <p className="text-xs text-gray-500 mt-1">
-            Your preference is saved for future visits.
-          </p>
-        </div>
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Theme</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="max-w-xs space-y-2">
+            <select
+              aria-label="Theme"
+              className="w-full px-3 py-2 border border-input rounded-md bg-background text-foreground text-sm"
+              value={theme}
+              onChange={(e) => setTheme(e.target.value)}
+            >
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="system">System Default</option>
+            </select>
+            <p className="text-xs text-muted-foreground">
+              Your preference is saved for future visits.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Profile */}
-      <section className="mb-8">
-        <h2 className="text-lg font-semibold mb-2">Profile</h2>
-        <form onSubmit={handleProfileSave} className="space-y-3">
-          <div>
-            <label className="block text-sm font-medium">Username</label>
-            <input
-              name="username"
-              value={profile.username}
-              onChange={handleProfileChange}
-              className="w-full px-3 py-2 border rounded-md"
-              minLength={3}
-              maxLength={32}
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Bio</label>
-            <textarea
-              name="bio"
-              value={profile.bio}
-              onChange={handleProfileChange}
-              className="w-full px-3 py-2 border rounded-md"
-              maxLength={160}
-              rows={2}
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">Avatar URL</label>
-            <input
-              name="avatar"
-              value={profile.avatar}
-              onChange={handleProfileChange}
-              className="w-full px-3 py-2 border rounded-md"
-              placeholder="https://..."
-            />
-          </div>
-          <button
-            type="submit"
-            className="bg-gray-900 text-white px-4 py-2 rounded-md mt-2 disabled:opacity-50"
-            disabled={profileLoading}
-          >
-            {profileLoading ? "Saving..." : "Save Profile"}
-          </button>
-          {profileMsg && (
-            <div className="text-green-600 text-sm">{profileMsg}</div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Profile</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleProfileSave} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="settings-username">Username</Label>
+              <Input
+                id="settings-username"
+                name="username"
+                value={profile.username}
+                onChange={handleProfileChange}
+                minLength={3}
+                maxLength={32}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="settings-bio">Bio</Label>
+              <Textarea
+                id="settings-bio"
+                name="bio"
+                value={profile.bio}
+                onChange={handleProfileChange}
+                maxLength={160}
+                rows={2}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="settings-avatar">Avatar URL</Label>
+              <Input
+                id="settings-avatar"
+                name="avatar"
+                type="url"
+                value={profile.avatar}
+                onChange={handleProfileChange}
+                placeholder="https://..."
+                maxLength={500}
+              />
+            </div>
+            <Button type="submit" disabled={profileLoading}>
+              {profileLoading ? "Saving..." : "Save Profile"}
+            </Button>
+            {profileMsg && (
+              <p className="text-emerald-600 dark:text-emerald-400 text-sm">
+                {profileMsg}
+              </p>
+            )}
+            {profileErr && (
+              <p className="text-red-600 dark:text-red-400 text-sm">
+                {profileErr}
+              </p>
+            )}
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Change Password */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Change Password</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handlePasswordSave} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="current-password">Current Password</Label>
+              <Input
+                id="current-password"
+                name="current"
+                type="password"
+                value={passwords.current}
+                onChange={handlePasswordChange}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="new-password">New Password</Label>
+              <Input
+                id="new-password"
+                name="new"
+                type="password"
+                value={passwords.new}
+                onChange={handlePasswordChange}
+                minLength={6}
+                maxLength={64}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="confirm-password">Confirm New Password</Label>
+              <Input
+                id="confirm-password"
+                name="confirm"
+                type="password"
+                value={passwords.confirm}
+                onChange={handlePasswordChange}
+                required
+              />
+            </div>
+            <Button type="submit" disabled={pwLoading}>
+              {pwLoading ? "Saving..." : "Change Password"}
+            </Button>
+            {pwMsg && (
+              <p className="text-emerald-600 dark:text-emerald-400 text-sm">
+                {pwMsg}
+              </p>
+            )}
+            {pwErr && (
+              <p className="text-red-600 dark:text-red-400 text-sm">{pwErr}</p>
+            )}
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Blocked Users */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Blocked Users</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {blockedErr && (
+            <p className="text-red-600 dark:text-red-400 text-sm mb-3">
+              {blockedErr}
+            </p>
           )}
-          {profileErr && (
-            <div className="text-red-600 text-sm">{profileErr}</div>
+          {blockedLoading ? (
+            <p className="text-sm text-muted-foreground">Loading...</p>
+          ) : blockedUsers.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              You haven&apos;t blocked anyone.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {blockedUsers.map((blocked) => (
+                <div
+                  key={blocked._id}
+                  className="flex items-center justify-between p-2.5 rounded-md border border-border"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <UserAvatar
+                      username={blocked.username}
+                      avatar={blocked.avatar}
+                      size="sm"
+                    />
+                    <span className="text-sm font-medium">
+                      @{blocked.username}
+                    </span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleUnblock(blocked._id)}
+                  >
+                    Unblock
+                  </Button>
+                </div>
+              ))}
+            </div>
           )}
-        </form>
-      </section>
+        </CardContent>
+      </Card>
 
-      {/* Change Password (stub) */}
-      <section className="mb-8">
-        <h2 className="text-lg font-semibold mb-2">Change Password</h2>
-        <form onSubmit={handlePasswordSave} className="space-y-3">
-          <div>
-            <label className="block text-sm font-medium">
-              Current Password
-            </label>
-            <input
-              name="current"
-              type="password"
-              value={passwords.current}
-              onChange={handlePasswordChange}
-              className="w-full px-3 py-2 border rounded-md"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">New Password</label>
-            <input
-              name="new"
-              type="password"
-              value={passwords.new}
-              onChange={handlePasswordChange}
-              className="w-full px-3 py-2 border rounded-md"
-              minLength={6}
-              maxLength={64}
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">
-              Confirm New Password
-            </label>
-            <input
-              name="confirm"
-              type="password"
-              value={passwords.confirm}
-              onChange={handlePasswordChange}
-              className="w-full px-3 py-2 border rounded-md"
-              required
-            />
-          </div>
-          <button
-            type="submit"
-            className="bg-gray-900 text-white px-4 py-2 rounded-md mt-2 disabled:opacity-50"
-            disabled={pwLoading}
+      {/* Danger Zone */}
+      <Card className="border-red-300 dark:border-red-900/60">
+        <CardHeader>
+          <CardTitle className="text-lg text-red-600 dark:text-red-400">
+            Danger Zone
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <Button
+            variant="destructive"
+            onClick={handleDeleteAccount}
+            disabled={deleteLoading}
           >
-            {pwLoading ? "Saving..." : "Change Password"}
-          </button>
-          {pwMsg && <div className="text-green-600 text-sm">{pwMsg}</div>}
-          {pwErr && <div className="text-red-600 text-sm">{pwErr}</div>}
-        </form>
-      </section>
-
-      {/* Email Preferences (stub) */}
-      <section className="mb-8">
-        <h2 className="text-lg font-semibold mb-2">Email Preferences</h2>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            name="notifications"
-            checked={emailPrefs.notifications}
-            onChange={handleEmailPrefChange}
-            className="accent-gray-900"
-          />
-          Receive email notifications
-        </label>
-        <div className="text-xs text-gray-500 mt-1">
-          (Stub: not yet connected to backend)
-        </div>
-      </section>
-
-      {/* Danger Zone (stub) */}
-      <section>
-        <h2 className="text-lg font-semibold mb-2 text-red-700">Danger Zone</h2>
-        <button
-          onClick={handleDeleteAccount}
-          className="bg-red-600 text-white px-4 py-2 rounded-md disabled:opacity-50"
-          disabled={deleteLoading}
-        >
-          {deleteLoading ? "Deleting..." : "Delete Account"}
-        </button>
-        {deleteMsg && (
-          <div className="text-green-600 text-sm mt-2">{deleteMsg}</div>
-        )}
-        {deleteErr && (
-          <div className="text-red-600 text-sm mt-2">{deleteErr}</div>
-        )}
-        <div className="text-xs text-gray-500 mt-1">
-          This action is irreversible.
-        </div>
-      </section>
+            {deleteLoading ? "Deleting..." : "Delete Account"}
+          </Button>
+          {deleteErr && (
+            <p className="text-red-600 dark:text-red-400 text-sm">
+              {deleteErr}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            This action is irreversible and removes your account, whispers, and
+            messages.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

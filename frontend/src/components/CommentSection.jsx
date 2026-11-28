@@ -1,7 +1,10 @@
-import { useState, useContext } from "react";
-import { AuthContext } from "@/context/AuthContext";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import UserAvatar from "@/components/UserAvatar";
 import {
   ThumbsUp,
   ThumbsDown,
@@ -16,13 +19,15 @@ import * as whisperAPI from "@/api/whisperAPI";
 
 export default function CommentSection({
   whisperId,
+  whisperOwnerId,
   comments,
   currentUserId,
   onCommentUpdate,
 }) {
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
   const [newComment, setNewComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   // Which comment is being replied to: { commentId, username } | null
   const [replyingTo, setReplyingTo] = useState(null);
@@ -34,7 +39,8 @@ export default function CommentSection({
   const [editText, setEditText] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
-  // ── Helpers ─────────────────────────────────────────────────────────────────
+  const isWhisperOwner =
+    whisperOwnerId?.toString() === currentUserId?.toString();
 
   const notifyUpdate = (updatedComments) => {
     if (onCommentUpdate) onCommentUpdate(updatedComments);
@@ -46,6 +52,7 @@ export default function CommentSection({
     e.preventDefault();
     const text = newComment.trim();
     if (!text) return;
+    setError("");
     setIsSubmitting(true);
     try {
       const res = await whisperAPI.addComment(whisperId, text);
@@ -53,22 +60,24 @@ export default function CommentSection({
       notifyUpdate([added, ...comments]);
       setNewComment("");
     } catch (err) {
-      console.error("Failed to add comment:", err);
+      setError(err.response?.data?.message || "Failed to add comment");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDeleteComment = async (commentId) => {
+    setError("");
     try {
       await whisperAPI.deleteComment(whisperId, commentId);
       notifyUpdate(comments.filter((c) => c._id !== commentId));
     } catch (err) {
-      console.error("Failed to delete comment:", err);
+      setError(err.response?.data?.message || "Failed to delete comment");
     }
   };
 
   const handleLikeComment = async (commentId) => {
+    setError("");
     try {
       const res = await whisperAPI.likeComment(whisperId, commentId);
       notifyUpdate(
@@ -76,6 +85,8 @@ export default function CommentSection({
           c._id === commentId
             ? {
                 ...c,
+                likes: res.data.likes,
+                dislikes: res.data.dislikes,
                 likeCount: res.data.likeCount,
                 dislikeCount: res.data.dislikeCount,
                 points: res.data.points,
@@ -84,11 +95,12 @@ export default function CommentSection({
         )
       );
     } catch (err) {
-      console.error("Failed to like comment:", err);
+      setError(err.response?.data?.message || "Failed to like comment");
     }
   };
 
   const handleDislikeComment = async (commentId) => {
+    setError("");
     try {
       const res = await whisperAPI.dislikeComment(whisperId, commentId);
       notifyUpdate(
@@ -96,6 +108,8 @@ export default function CommentSection({
           c._id === commentId
             ? {
                 ...c,
+                likes: res.data.likes,
+                dislikes: res.data.dislikes,
                 likeCount: res.data.likeCount,
                 dislikeCount: res.data.dislikeCount,
                 points: res.data.points,
@@ -104,7 +118,7 @@ export default function CommentSection({
         )
       );
     } catch (err) {
-      console.error("Failed to dislike comment:", err);
+      setError(err.response?.data?.message || "Failed to dislike comment");
     }
   };
 
@@ -114,9 +128,14 @@ export default function CommentSection({
     e.preventDefault();
     const text = replyText.trim();
     if (!text || !replyingTo) return;
+    setError("");
     setIsSubmittingReply(true);
     try {
-      const res = await whisperAPI.addReply(whisperId, replyingTo.commentId, text);
+      const res = await whisperAPI.addReply(
+        whisperId,
+        replyingTo.commentId,
+        text
+      );
       const added = res.data.reply;
       notifyUpdate(
         comments.map((c) =>
@@ -128,13 +147,14 @@ export default function CommentSection({
       setReplyingTo(null);
       setReplyText("");
     } catch (err) {
-      console.error("Failed to add reply:", err);
+      setError(err.response?.data?.message || "Failed to add reply");
     } finally {
       setIsSubmittingReply(false);
     }
   };
 
   const handleDeleteReply = async (commentId, replyId) => {
+    setError("");
     try {
       await whisperAPI.deleteReply(whisperId, commentId, replyId);
       notifyUpdate(
@@ -145,11 +165,12 @@ export default function CommentSection({
         )
       );
     } catch (err) {
-      console.error("Failed to delete reply:", err);
+      setError(err.response?.data?.message || "Failed to delete reply");
     }
   };
 
   const handleLikeReply = async (commentId, replyId) => {
+    setError("");
     try {
       const res = await whisperAPI.likeReply(whisperId, commentId, replyId);
       notifyUpdate(
@@ -161,6 +182,8 @@ export default function CommentSection({
                   r._id === replyId
                     ? {
                         ...r,
+                        likes: res.data.likes,
+                        dislikes: res.data.dislikes,
                         likeCount: res.data.likeCount,
                         dislikeCount: res.data.dislikeCount,
                         points: res.data.points,
@@ -172,11 +195,12 @@ export default function CommentSection({
         )
       );
     } catch (err) {
-      console.error("Failed to like reply:", err);
+      setError(err.response?.data?.message || "Failed to like reply");
     }
   };
 
   const handleDislikeReply = async (commentId, replyId) => {
+    setError("");
     try {
       const res = await whisperAPI.dislikeReply(whisperId, commentId, replyId);
       notifyUpdate(
@@ -188,6 +212,8 @@ export default function CommentSection({
                   r._id === replyId
                     ? {
                         ...r,
+                        likes: res.data.likes,
+                        dislikes: res.data.dislikes,
                         likeCount: res.data.likeCount,
                         dislikeCount: res.data.dislikeCount,
                         points: res.data.points,
@@ -199,7 +225,7 @@ export default function CommentSection({
         )
       );
     } catch (err) {
-      console.error("Failed to dislike reply:", err);
+      setError(err.response?.data?.message || "Failed to dislike reply");
     }
   };
 
@@ -223,24 +249,34 @@ export default function CommentSection({
   const saveEdit = async () => {
     const text = editText.trim();
     if (!text || !editing) return;
+    setError("");
     setIsSavingEdit(true);
     try {
       if (editing.type === "comment") {
-        await whisperAPI.editComment(whisperId, editing.id, text);
+        const res = await whisperAPI.editComment(whisperId, editing.id, text);
         notifyUpdate(
           comments.map((c) =>
-            c._id === editing.id ? { ...c, text } : c
+            c._id === editing.id
+              ? { ...c, text, editedAt: res.data.editedAt }
+              : c
           )
         );
       } else {
-        await whisperAPI.editReply(whisperId, editing.commentId, editing.id, text);
+        const res = await whisperAPI.editReply(
+          whisperId,
+          editing.commentId,
+          editing.id,
+          text
+        );
         notifyUpdate(
           comments.map((c) =>
             c._id === editing.commentId
               ? {
                   ...c,
                   replies: c.replies.map((r) =>
-                    r._id === editing.id ? { ...r, text } : r
+                    r._id === editing.id
+                      ? { ...r, text, editedAt: res.data.editedAt }
+                      : r
                   ),
                 }
               : c
@@ -249,23 +285,10 @@ export default function CommentSection({
       }
       cancelEdit();
     } catch (err) {
-      console.error("Failed to save edit:", err);
+      setError(err.response?.data?.message || "Failed to save edit");
     } finally {
       setIsSavingEdit(false);
     }
-  };
-
-  // ── Render helpers ───────────────────────────────────────────────────────────
-
-  const Avatar = ({ username, size = "sm" }) => {
-    const sizeClass = size === "sm" ? "w-7 h-7 text-xs" : "w-8 h-8 text-sm";
-    return (
-      <div
-        className={`${sizeClass} rounded-full bg-gradient-to-br from-violet-100 to-purple-100 dark:from-violet-950 dark:to-purple-950 flex items-center justify-center text-violet-700 dark:text-violet-300 font-medium ring-1 ring-violet-200 dark:ring-violet-800 flex-shrink-0`}
-      >
-        {username?.[0]?.toUpperCase() || "?"}
-      </div>
-    );
   };
 
   const PointsBadge = ({ points }) => (
@@ -283,19 +306,24 @@ export default function CommentSection({
     </span>
   );
 
-  // ── Render ───────────────────────────────────────────────────────────────────
-
   return (
     <div className="px-5 pb-5 pt-1 border-t border-dashed border-zinc-200 dark:border-zinc-800 space-y-4 animate-slide-up">
+      {error && (
+        <Alert variant="destructive" className="mt-3 py-2 text-xs">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
       {/* New comment input */}
       <form onSubmit={handleAddComment} className="flex items-start gap-2 mt-3">
-        <Avatar username={user?.username} />
+        <UserAvatar username={user?.username} avatar={user?.avatar} size="sm" />
         <div className="flex-1 flex gap-2">
           <input
             type="text"
             value={newComment}
             onChange={(e) => setNewComment(e.target.value)}
             placeholder="Write a comment..."
+            maxLength={500}
             className="flex-1 neo-input px-3 py-1.5 text-sm text-neo-primary"
             disabled={isSubmitting}
           />
@@ -318,23 +346,33 @@ export default function CommentSection({
       ) : (
         <div className="space-y-3">
           {comments.map((comment) => {
+            const commentAuthorId = comment.user?._id || comment.user;
             const isOwnComment =
-              comment.user?._id === currentUserId ||
-              comment.user === currentUserId;
+              commentAuthorId?.toString() === currentUserId?.toString();
+            const canDeleteComment = isOwnComment || isWhisperOwner;
+            const hasLikedComment = comment.likes?.includes(currentUserId);
+            const hasDislikedComment =
+              comment.dislikes?.includes(currentUserId);
             const isEditingThis =
               editing?.type === "comment" && editing.id === comment._id;
             const isReplyingToThis = replyingTo?.commentId === comment._id;
 
             return (
               <div key={comment._id} className="space-y-2">
-                {/* Comment row */}
                 <div className="flex items-start gap-2">
-                  <Avatar username={comment.user?.username} />
+                  <UserAvatar
+                    username={comment.user?.username}
+                    avatar={comment.user?.avatar}
+                    size="sm"
+                  />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline gap-2 flex-wrap">
-                      <span className="text-xs font-semibold text-neo-primary">
+                      <Link
+                        to={`/profile/${commentAuthorId}`}
+                        className="text-xs font-semibold text-neo-primary hover:underline"
+                      >
                         @{comment.user?.username || "unknown"}
-                      </span>
+                      </Link>
                       <span className="text-xs text-neo-muted">
                         {comment.createdAt
                           ? formatDistanceToNow(new Date(comment.createdAt), {
@@ -342,15 +380,20 @@ export default function CommentSection({
                             })
                           : ""}
                       </span>
+                      {comment.editedAt && (
+                        <span className="text-[11px] text-neo-muted">
+                          (edited)
+                        </span>
+                      )}
                     </div>
 
-                    {/* Edit mode */}
                     {isEditingThis ? (
                       <div className="flex gap-2 mt-1">
                         <input
                           type="text"
                           value={editText}
                           onChange={(e) => setEditText(e.target.value)}
+                          maxLength={500}
                           className="flex-1 neo-input px-2 py-1 text-sm text-neo-primary"
                           autoFocus
                         />
@@ -377,26 +420,45 @@ export default function CommentSection({
                       </p>
                     )}
 
-                    {/* Comment actions */}
                     {!isEditingThis && (
                       <div className="flex items-center gap-1 mt-1 flex-wrap">
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => handleLikeComment(comment._id)}
-                          className="h-6 px-1.5 gap-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 btn-neo"
+                          className={`h-6 px-1.5 gap-1 btn-neo ${
+                            hasLikedComment
+                              ? "bg-violet-50 dark:bg-violet-950/30 text-violet-600 dark:text-violet-400"
+                              : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                          }`}
                         >
-                          <ThumbsUp className="h-3 w-3" />
-                          <span className="text-xs">{comment.likeCount ?? 0}</span>
+                          <ThumbsUp
+                            className={`h-3 w-3 ${
+                              hasLikedComment ? "fill-current" : ""
+                            }`}
+                          />
+                          <span className="text-xs">
+                            {comment.likeCount ?? 0}
+                          </span>
                         </Button>
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDislikeComment(comment._id)}
-                          className="h-6 px-1.5 gap-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 btn-neo"
+                          className={`h-6 px-1.5 gap-1 btn-neo ${
+                            hasDislikedComment
+                              ? "bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400"
+                              : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                          }`}
                         >
-                          <ThumbsDown className="h-3 w-3" />
-                          <span className="text-xs">{comment.dislikeCount ?? 0}</span>
+                          <ThumbsDown
+                            className={`h-3 w-3 ${
+                              hasDislikedComment ? "fill-current" : ""
+                            }`}
+                          />
+                          <span className="text-xs">
+                            {comment.dislikeCount ?? 0}
+                          </span>
                         </Button>
                         <PointsBadge points={comment.points ?? 0} />
                         <Button
@@ -418,42 +480,46 @@ export default function CommentSection({
                           Reply
                         </Button>
                         {isOwnComment && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => startEditComment(comment)}
-                              className="h-6 px-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 text-neo-muted"
-                            >
-                              <Pencil className="h-3 w-3" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleDeleteComment(comment._id)}
-                              className="h-6 px-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 text-neo-muted"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => startEditComment(comment)}
+                            className="h-6 px-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 text-neo-muted"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </Button>
+                        )}
+                        {canDeleteComment && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteComment(comment._id)}
+                            className="h-6 px-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 text-neo-muted"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
                         )}
                       </div>
                     )}
                   </div>
                 </div>
 
-                {/* Inline reply input */}
                 {isReplyingToThis && (
                   <form
                     onSubmit={handleAddReply}
                     className="flex items-center gap-2 ml-9"
                   >
-                    <Avatar username={user?.username} size="xs" />
+                    <UserAvatar
+                      username={user?.username}
+                      avatar={user?.avatar}
+                      size="xs"
+                    />
                     <input
                       type="text"
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
                       placeholder={`Reply to @${replyingTo.username}...`}
+                      maxLength={500}
                       className="flex-1 neo-input px-3 py-1.5 text-sm text-neo-primary"
                       disabled={isSubmittingReply}
                       autoFocus
@@ -481,24 +547,35 @@ export default function CommentSection({
                   </form>
                 )}
 
-                {/* Replies */}
                 {comment.replies?.length > 0 && (
                   <div className="ml-9 space-y-2 border-l-2 border-dashed border-zinc-200 dark:border-zinc-800 pl-3">
                     {comment.replies.map((reply) => {
+                      const replyAuthorId = reply.user?._id || reply.user;
                       const isOwnReply =
-                        reply.user?._id === currentUserId ||
-                        reply.user === currentUserId;
+                        replyAuthorId?.toString() === currentUserId?.toString();
+                      const canDeleteReply = isOwnReply || isWhisperOwner;
+                      const hasLikedReply =
+                        reply.likes?.includes(currentUserId);
+                      const hasDislikedReply =
+                        reply.dislikes?.includes(currentUserId);
                       const isEditingReply =
                         editing?.type === "reply" && editing.id === reply._id;
 
                       return (
                         <div key={reply._id} className="flex items-start gap-2">
-                          <Avatar username={reply.user?.username} />
+                          <UserAvatar
+                            username={reply.user?.username}
+                            avatar={reply.user?.avatar}
+                            size="xs"
+                          />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-baseline gap-2 flex-wrap">
-                              <span className="text-xs font-semibold text-neo-primary">
+                              <Link
+                                to={`/profile/${replyAuthorId}`}
+                                className="text-xs font-semibold text-neo-primary hover:underline"
+                              >
                                 @{reply.user?.username || "unknown"}
-                              </span>
+                              </Link>
                               <span className="text-xs text-neo-muted">
                                 {reply.createdAt
                                   ? formatDistanceToNow(
@@ -507,6 +584,11 @@ export default function CommentSection({
                                     )
                                   : ""}
                               </span>
+                              {reply.editedAt && (
+                                <span className="text-[11px] text-neo-muted">
+                                  (edited)
+                                </span>
+                              )}
                             </div>
 
                             {isEditingReply ? (
@@ -515,6 +597,7 @@ export default function CommentSection({
                                   type="text"
                                   value={editText}
                                   onChange={(e) => setEditText(e.target.value)}
+                                  maxLength={500}
                                   className="flex-1 neo-input px-2 py-1 text-sm text-neo-primary"
                                   autoFocus
                                 />
@@ -549,10 +632,20 @@ export default function CommentSection({
                                   onClick={() =>
                                     handleLikeReply(comment._id, reply._id)
                                   }
-                                  className="h-6 px-1.5 gap-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 btn-neo"
+                                  className={`h-6 px-1.5 gap-1 btn-neo ${
+                                    hasLikedReply
+                                      ? "bg-violet-50 dark:bg-violet-950/30 text-violet-600 dark:text-violet-400"
+                                      : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                                  }`}
                                 >
-                                  <ThumbsUp className="h-3 w-3" />
-                                  <span className="text-xs">{reply.likeCount ?? 0}</span>
+                                  <ThumbsUp
+                                    className={`h-3 w-3 ${
+                                      hasLikedReply ? "fill-current" : ""
+                                    }`}
+                                  />
+                                  <span className="text-xs">
+                                    {reply.likeCount ?? 0}
+                                  </span>
                                 </Button>
                                 <Button
                                   variant="ghost"
@@ -560,35 +653,45 @@ export default function CommentSection({
                                   onClick={() =>
                                     handleDislikeReply(comment._id, reply._id)
                                   }
-                                  className="h-6 px-1.5 gap-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 btn-neo"
+                                  className={`h-6 px-1.5 gap-1 btn-neo ${
+                                    hasDislikedReply
+                                      ? "bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400"
+                                      : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                                  }`}
                                 >
-                                  <ThumbsDown className="h-3 w-3" />
-                                  <span className="text-xs">{reply.dislikeCount ?? 0}</span>
+                                  <ThumbsDown
+                                    className={`h-3 w-3 ${
+                                      hasDislikedReply ? "fill-current" : ""
+                                    }`}
+                                  />
+                                  <span className="text-xs">
+                                    {reply.dislikeCount ?? 0}
+                                  </span>
                                 </Button>
                                 <PointsBadge points={reply.points ?? 0} />
                                 {isOwnReply && (
-                                  <>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() =>
-                                        startEditReply(comment._id, reply)
-                                      }
-                                      className="h-6 px-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 text-neo-muted"
-                                    >
-                                      <Pencil className="h-3 w-3" />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() =>
-                                        handleDeleteReply(comment._id, reply._id)
-                                      }
-                                      className="h-6 px-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 text-neo-muted"
-                                    >
-                                      <Trash2 className="h-3 w-3" />
-                                    </Button>
-                                  </>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() =>
+                                      startEditReply(comment._id, reply)
+                                    }
+                                    className="h-6 px-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 text-neo-muted"
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                  </Button>
+                                )}
+                                {canDeleteReply && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() =>
+                                      handleDeleteReply(comment._id, reply._id)
+                                    }
+                                    className="h-6 px-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 text-neo-muted"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
                                 )}
                               </div>
                             )}

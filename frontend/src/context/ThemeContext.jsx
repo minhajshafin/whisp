@@ -1,11 +1,10 @@
-// src/context/ThemeContext.jsx
-import { createContext, useContext, useState, useEffect } from "react";
-
-export const ThemeContext = createContext();
+import { useState, useEffect } from "react";
+import { ThemeContext } from "@/context/themeContext";
 
 const applyThemeToDOM = (value) => {
   const prefersDark =
-    window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    window.matchMedia &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches;
   const isDark = value === "dark" || (value === "system" && prefersDark);
   document.documentElement.classList.toggle("dark", isDark);
 };
@@ -24,11 +23,9 @@ export function ThemeProvider({ children }) {
     applyThemeToDOM(value);
   };
 
-  // Apply on mount and when theme changes
   useEffect(() => {
     applyThemeToDOM(theme);
 
-    // Listen to system preference changes only when theme is "system"
     if (theme === "system") {
       const mql = window.matchMedia("(prefers-color-scheme: dark)");
       const handler = () => applyThemeToDOM("system");
@@ -42,10 +39,4 @@ export function ThemeProvider({ children }) {
       {children}
     </ThemeContext.Provider>
   );
-}
-
-export function useTheme() {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error("useTheme must be used inside <ThemeProvider>");
-  return ctx;
 }

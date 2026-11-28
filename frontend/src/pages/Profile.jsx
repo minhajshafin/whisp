@@ -1,89 +1,140 @@
-import { useState, useEffect, useContext } from "react";
-import { useParams } from "react-router-dom";
-import { AuthContext } from "@/context/AuthContext";
-import axiosInstance from "@/api/axiosInstance";
+import { useState, useEffect, useCallback } from "react";
+import { useParams, Link } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import * as userAPI from "@/api/userAPI";
+import * as friendAPI from "@/api/friendAPI";
+import * as whisperAPI from "@/api/whisperAPI";
+import { applyLikeUpdate, applyDislikeUpdate } from "@/lib/whisperState";
 import ProfileHeader from "@/components/ProfileHeader";
 import WhisperCard from "@/components/WhisperCard";
 import EditProfileModal from "@/components/EditProfileModal";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2 } from "lucide-react";
+import { Loader2, Lock, MessageSquare, Ban } from "lucide-react";
+
+const PAGE_LIMIT = 10;
 
 export default function Profile() {
   const { id } = useParams();
-  const { user: currentUser } = useContext(AuthContext);
+  const { user: currentUser, updateUser } = useAuth();
   const [profile, setProfile] = useState(null);
   const [whispers, setWhispers] = useState([]);
+  const [page, setPage] = useState(1);
+  const [hasNext, setHasNext] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [actionLoading, setActionLoading] = useState(false);
   const [whispersLoading, setWhispersLoading] = useState(true);
+  const [whispersForbidden, setWhispersForbidden] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   const isOwnProfile = currentUser?._id === id;
 
-  useEffect(() => {
-    const fetchProfile = async () => {
+  const fetchUserWhispers = useCallback(
+    async ({ pageNum = 1, append = false } = {}) => {
+      if (!id) return;
       try {
-        setLoading(true);
-        setError("");
-        const res = await axiosInstance.get(`/users/${id}`);
-        setProfile(res.data);
-      } catch (err) {
-        setError(err.response?.data?.message || "Failed to load profile");
-      } finally {
-        setLoading(false);
-      }
-    };
+        if (!append) setWhispersLoading(true);
+        else setLoadingMore(true);
+        setWhispersForbidden(false);
 
-    const fetchUserWhispers = async () => {
-      try {
-        setWhispersLoading(true);
-        const res = await axiosInstance.get(`/whispers/user/${id}`);
-        setWhispers(res.data);
+        const res = await whisperAPI.getWhispersByUser(id, {
+          page: pageNum,
+          limit: PAGE_LIMIT,
+        });
+        const items = res.data?.data ?? res.data ?? [];
+        const pagination = res.data?.pagination;
+
+        setWhispers((prev) => (append ? [...prev, ...items] : items));
+        setPage(pagination?.page || pageNum);
+        setHasNext(Boolean(pagination?.hasNext));
       } catch (err) {
-        console.error("Failed to load whispers:", err);
+        if (err.response?.status === 403) {
+          setWhispersForbidden(true);
+          setWhispers([]);
+        } else {
+          setActionError(
+            err.response?.data?.message || "Failed to load whispers"
+          );
+        }
       } finally {
         setWhispersLoading(false);
+        setLoadingMore(false);
       }
-    };
+    },
+    [id]
+  );
 
-    if (id) {
-      fetchProfile();
-      fetchUserWhispers();
+  const fetchProfile = useCallback(async () => {
+    if (!id) return;
+    try {
+      setLoading(true);
+      setError("");
+      const res = await userAPI.getUserProfile(id);
+      setProfile(res.data);
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to load profile");
+    } finally {
+      setLoading(false);
     }
   }, [id]);
 
-  // Friend actions
-  const refreshProfile = async () => {
+  useEffect(() => {
+    if (id) {
+      fetchProfile();
+      fetchUserWhispers({ pageNum: 1, append: false });
+    }
+  }, [id, fetchProfile, fetchUserWhispers]);
+
+  const refreshProfileAndWhispers = async () => {
     try {
-      const res = await axiosInstance.get(`/users/${id}`);
+      const res = await userAPI.getUserProfile(id);
       setProfile(res.data);
-    } catch {}
+      await fetchUserWhispers({ pageNum: 1, append: false });
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Failed to refresh profile");
+    }
   };
 
-  const handleSendRequest = async () => {
-    await axiosInstance.post("/friends/request", { receiverId: id });
-    await refreshProfile();
+  const runFriendAction = async (fn) => {
+    setActionError("");
+    setActionLoading(true);
+    try {
+      await fn();
+      await refreshProfileAndWhispers();
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Action failed");
+    } finally {
+      setActionLoading(false);
+    }
   };
 
-  const handleCancelRequest = async () => {
-    await axiosInstance.post("/friends/cancel", { receiverId: id });
-    await refreshProfile();
-  };
+  const handleSendRequest = () =>
+    runFriendAction(() => friendAPI.sendRequest(id));
+  const handleCancelRequest = () =>
+    runFriendAction(() => friendAPI.cancelRequest(id));
+  const handleAcceptRequest = () =>
+    runFriendAction(() => friendAPI.acceptRequest(id));
+  const handleRejectRequest = () =>
+    runFriendAction(() => friendAPI.rejectRequest(id));
+  const handleUnfriend = () =>
+    runFriendAction(() => friendAPI.removeFriend(id));
 
-  const handleAcceptRequest = async () => {
-    await axiosInstance.post("/friends/accept", { senderId: id });
-    await refreshProfile();
-  };
-
-  const handleRejectRequest = async () => {
-    await axiosInstance.post("/friends/reject", { senderId: id });
-    await refreshProfile();
-  };
-
-  const handleUnfriend = async () => {
-    await axiosInstance.delete(`/friends/${id}`);
-    await refreshProfile();
+  const handleBlockToggle = () => {
+    if (!profile) return;
+    if (profile.relationship?.isBlocked) {
+      return runFriendAction(() => userAPI.unblockUser(id));
+    }
+    if (
+      !window.confirm(
+        `Block @${profile.username}? This will also remove any friendship.`
+      )
+    ) {
+      return;
+    }
+    return runFriendAction(() => userAPI.blockUser(id));
   };
 
   const handleCommentUpdate = (whisperId, updatedComments) => {
@@ -96,73 +147,71 @@ export default function Profile() {
 
   const handleLike = async (whisperId) => {
     try {
-      const res = await axiosInstance.post(`/whispers/${whisperId}/like`);
+      const res = await whisperAPI.likeWhisper(whisperId);
       setWhispers((prev) =>
         prev.map((w) =>
-          w._id === whisperId
-            ? {
-                ...w,
-                likes:
-                  res.data.likeCount > w.likeCount
-                    ? [...w.likes, currentUser._id]
-                    : w.likes.filter((id) => id !== currentUser._id),
-                dislikes: w.dislikes.filter((id) => id !== currentUser._id),
-                likeCount: res.data.likeCount,
-                dislikeCount: res.data.dislikeCount,
-                points: res.data.points,
-              }
-            : w
+          w._id === whisperId ? applyLikeUpdate(w, currentUser._id, res.data) : w
         )
       );
     } catch (err) {
-      console.error("Failed to like whisper:", err);
+      setActionError(err.response?.data?.message || "Failed to like whisper");
     }
   };
 
   const handleDislike = async (whisperId) => {
     try {
-      const res = await axiosInstance.post(`/whispers/${whisperId}/dislike`);
+      const res = await whisperAPI.dislikeWhisper(whisperId);
       setWhispers((prev) =>
         prev.map((w) =>
           w._id === whisperId
-            ? {
-                ...w,
-                likes: w.likes.filter((id) => id !== currentUser._id),
-                dislikes:
-                  res.data.dislikeCount > w.dislikeCount
-                    ? [...w.dislikes, currentUser._id]
-                    : w.dislikes.filter((id) => id !== currentUser._id),
-                likeCount: res.data.likeCount,
-                dislikeCount: res.data.dislikeCount,
-                points: res.data.points,
-              }
+            ? applyDislikeUpdate(w, currentUser._id, res.data)
             : w
         )
       );
     } catch (err) {
-      console.error("Failed to dislike whisper:", err);
+      setActionError(
+        err.response?.data?.message || "Failed to dislike whisper"
+      );
     }
   };
 
-  const handleEditProfile = () => {
-    setIsEditModalOpen(true);
+  const handleEditWhisper = async (whisperId, content) => {
+    const res = await whisperAPI.updateWhisper(whisperId, content);
+    setWhispers((prev) =>
+      prev.map((w) => (w._id === whisperId ? res.data : w))
+    );
+  };
+
+  const handleDeleteWhisper = async (whisperId) => {
+    await whisperAPI.deleteWhisper(whisperId);
+    setWhispers((prev) => prev.filter((w) => w._id !== whisperId));
+    setProfile((prev) =>
+      prev
+        ? { ...prev, whisperCount: Math.max(0, (prev.whisperCount || 1) - 1) }
+        : prev
+    );
   };
 
   const handleSaveProfile = async (updatedData) => {
-    const res = await axiosInstance.put("/users/me", updatedData);
-    // Update profile state with new data
+    const res = await userAPI.updateProfile(updatedData);
     setProfile((prev) => ({
       ...prev,
       username: res.data.username,
       bio: res.data.bio,
+      avatar: res.data.avatar,
     }));
-    // Also update whispers to reflect new username
+    updateUser({
+      username: res.data.username,
+      bio: res.data.bio,
+      avatar: res.data.avatar,
+    });
     setWhispers((prev) =>
       prev.map((w) => ({
         ...w,
         user: {
           ...w.user,
           username: res.data.username,
+          avatar: res.data.avatar,
         },
       }))
     );
@@ -201,35 +250,83 @@ export default function Profile() {
       <ProfileHeader
         profile={profile}
         isOwnProfile={isOwnProfile}
-        onEditProfile={handleEditProfile}
+        onEditProfile={() => setIsEditModalOpen(true)}
       />
 
+      {actionError && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      )}
+
       {!isOwnProfile && profile.relationship && (
-        <div className="mb-6">
-          {profile.relationship.isFriend ? (
-            <Button variant="outline" onClick={handleUnfriend}>
-              Unfriend
-            </Button>
-          ) : profile.relationship.hasIncomingRequest ? (
-            <div className="flex gap-2">
-              <Button onClick={handleAcceptRequest}>
-                Accept Friend Request
-              </Button>
-              <Button variant="outline" onClick={handleRejectRequest}>
-                Reject
-              </Button>
-            </div>
-          ) : profile.relationship.hasSentRequest ? (
-            <Button variant="outline" onClick={handleCancelRequest}>
-              Cancel Request
+        <div className="mb-6 flex flex-wrap gap-2">
+          {profile.relationship.isBlocked ? (
+            <Button
+              variant="outline"
+              onClick={handleBlockToggle}
+              disabled={actionLoading}
+            >
+              Unblock User
             </Button>
           ) : (
-            <Button
-              onClick={handleSendRequest}
-              disabled={profile.relationship.isBlocked}
-            >
-              Add Friend
-            </Button>
+            <>
+              {profile.relationship.isFriend ? (
+                <>
+                  <Button asChild>
+                    <Link to={`/messages/${profile._id}`} className="gap-2">
+                      <MessageSquare className="h-4 w-4" />
+                      Message
+                    </Link>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleUnfriend}
+                    disabled={actionLoading}
+                  >
+                    Unfriend
+                  </Button>
+                </>
+              ) : profile.relationship.hasIncomingRequest ? (
+                <>
+                  <Button
+                    onClick={handleAcceptRequest}
+                    disabled={actionLoading}
+                  >
+                    Accept Friend Request
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleRejectRequest}
+                    disabled={actionLoading}
+                  >
+                    Reject
+                  </Button>
+                </>
+              ) : profile.relationship.hasSentRequest ? (
+                <Button
+                  variant="outline"
+                  onClick={handleCancelRequest}
+                  disabled={actionLoading}
+                >
+                  Cancel Request
+                </Button>
+              ) : (
+                <Button onClick={handleSendRequest} disabled={actionLoading}>
+                  Add Friend
+                </Button>
+              )}
+
+              <Button
+                variant="ghost"
+                onClick={handleBlockToggle}
+                disabled={actionLoading}
+                className="text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 gap-1.5"
+              >
+                <Ban className="h-4 w-4" />
+                Block
+              </Button>
+            </>
           )}
         </div>
       )}
@@ -242,8 +339,8 @@ export default function Profile() {
       />
 
       <div className="mb-4">
-        <h2 className="text-xl font-semibold">
-          {isOwnProfile ? "Your Whispers" : `${profile.username}'s Whispers`}
+        <h2 className="text-xl font-semibold text-foreground">
+          {isOwnProfile ? "Your Whispers" : `@${profile.username}'s Whispers`}
         </h2>
       </div>
 
@@ -251,12 +348,23 @@ export default function Profile() {
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
         </div>
+      ) : whispersForbidden ? (
+        <div className="border border-dashed border-border rounded-lg p-8 text-center">
+          <Lock className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+          <p className="text-sm font-medium text-foreground">
+            Friends-only whispers
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Become friends with @{profile.username} to view their whispers and
+            comments.
+          </p>
+        </div>
       ) : whispers.length === 0 ? (
         <div className="text-center py-12">
           <p className="text-muted-foreground">
             {isOwnProfile
               ? "You haven't posted any whispers yet"
-              : "This user hasn't posted any whispers yet"}
+              : "This friend hasn't posted any whispers yet"}
           </p>
         </div>
       ) : (
@@ -267,10 +375,34 @@ export default function Profile() {
               whisper={whisper}
               onLike={handleLike}
               onDislike={handleDislike}
+              onEdit={handleEditWhisper}
+              onDelete={handleDeleteWhisper}
               currentUserId={currentUser._id}
               onCommentUpdate={handleCommentUpdate}
             />
           ))}
+
+          {hasNext && (
+            <div className="flex justify-center pt-2 pb-4">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  fetchUserWhispers({ pageNum: page + 1, append: true })
+                }
+                disabled={loadingMore}
+                className="gap-2"
+              >
+                {loadingMore ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Loading...
+                  </>
+                ) : (
+                  "Load more"
+                )}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>

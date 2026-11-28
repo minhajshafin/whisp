@@ -1,12 +1,18 @@
 // src/api/whisperAPI.js
 import axiosInstance from "./axiosInstance";
 
-export const getTimeline = () => axiosInstance.get("/whispers/timeline");
-export const getAllWhispers = () => axiosInstance.get("/whispers");
-export const getWhispersByUser = (userId) =>
-  axiosInstance.get(`/whispers/user/${userId}`);
+export const getTimeline = (params = {}) =>
+  axiosInstance.get("/whispers/timeline", { params });
+export const getAllWhispers = (params = {}) =>
+  axiosInstance.get("/whispers", { params });
+export const getWhispersByUser = (userId, params = {}) =>
+  axiosInstance.get(`/whispers/user/${userId}`, { params });
+export const getWhisperById = (id) => axiosInstance.get(`/whispers/${id}`);
 export const createWhisper = (content) =>
   axiosInstance.post("/whispers", { content });
+export const updateWhisper = (id, content) =>
+  axiosInstance.put(`/whispers/${id}`, { content });
+export const deleteWhisper = (id) => axiosInstance.delete(`/whispers/${id}`);
 export const likeWhisper = (id) => axiosInstance.post(`/whispers/${id}/like`);
 export const dislikeWhisper = (id) =>
   axiosInstance.post(`/whispers/${id}/dislike`);

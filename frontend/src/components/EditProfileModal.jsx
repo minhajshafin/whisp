@@ -18,6 +18,7 @@ export default function EditProfileModal({ isOpen, onClose, profile, onSave }) {
   const [formData, setFormData] = useState({
     username: "",
     bio: "",
+    avatar: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -27,6 +28,7 @@ export default function EditProfileModal({ isOpen, onClose, profile, onSave }) {
       setFormData({
         username: profile.username || "",
         bio: profile.bio || "",
+        avatar: profile.avatar || "",
       });
     }
   }, [profile]);
@@ -40,32 +42,30 @@ export default function EditProfileModal({ isOpen, onClose, profile, onSave }) {
     e.preventDefault();
     setError("");
 
-    // Validation
-    if (!formData.username.trim()) {
+    const trimmedUsername = formData.username.trim();
+    if (!trimmedUsername) {
       setError("Username is required");
       return;
     }
-
-    if (formData.username.trim().length < 3) {
+    if (trimmedUsername.length < 3) {
       setError("Username must be at least 3 characters");
       return;
     }
-
-    if (formData.username.trim().length > 32) {
-      setError("Username must be less than 32 characters");
+    if (trimmedUsername.length > 32) {
+      setError("Username must be 32 characters or less");
       return;
     }
-
-    if (formData.bio && formData.bio.length > 160) {
-      setError("Bio must be less than 160 characters");
+    if (formData.bio && formData.bio.trim().length > 160) {
+      setError("Bio must be 160 characters or less");
       return;
     }
 
     setIsSubmitting(true);
     try {
       await onSave({
-        username: formData.username.trim(),
+        username: trimmedUsername,
         bio: formData.bio.trim(),
+        avatar: formData.avatar.trim(),
       });
       onClose();
     } catch (err) {
@@ -80,6 +80,7 @@ export default function EditProfileModal({ isOpen, onClose, profile, onSave }) {
     setFormData({
       username: profile?.username || "",
       bio: profile?.bio || "",
+      avatar: profile?.avatar || "",
     });
     onClose();
   };
@@ -90,8 +91,7 @@ export default function EditProfileModal({ isOpen, onClose, profile, onSave }) {
         <DialogHeader>
           <DialogTitle>Edit Profile</DialogTitle>
           <DialogDescription>
-            Update your profile information. Changes will be visible to all
-            users.
+            Update your profile information visible to your friends.
           </DialogDescription>
         </DialogHeader>
 
@@ -128,15 +128,29 @@ export default function EditProfileModal({ isOpen, onClose, profile, onSave }) {
               name="bio"
               value={formData.bio}
               onChange={handleChange}
-              placeholder="Tell us about yourself..."
+              placeholder="Tell your friends about yourself..."
               disabled={isSubmitting}
               maxLength={160}
-              rows={4}
+              rows={3}
               className="resize-none"
             />
             <p className="text-xs text-muted-foreground">
               {formData.bio.length}/160 characters
             </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="avatar">Avatar URL</Label>
+            <Input
+              id="avatar"
+              name="avatar"
+              type="url"
+              value={formData.avatar}
+              onChange={handleChange}
+              placeholder="https://..."
+              disabled={isSubmitting}
+              maxLength={500}
+            />
           </div>
 
           <DialogFooter>

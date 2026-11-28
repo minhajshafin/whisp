@@ -1,12 +1,11 @@
 import express from "express";
 import {
-  registerUser,
-  loginUser,
   blockUser,
   unblockUser,
   getBlockedUsers,
   getUserProfile,
   updateUserProfile,
+  searchUsers,
   searchUserByUsername,
   changePassword,
   deleteMe,
@@ -15,18 +14,17 @@ import { protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-router.post("/register", registerUser);
-router.post("/login", loginUser);
-
-// All routes below require authentication
+// All user routes require authentication
 router.use(protect);
 
+router.get("/search", searchUsers);
 router.get("/search/:username", searchUserByUsername);
 router.post("/block/:userId", blockUser);
 router.post("/unblock/:userId", unblockUser);
 router.get("/blocked", getBlockedUsers);
-router.get("/:id", getUserProfile);
 router.put("/me", updateUserProfile);
 router.put("/me/password", changePassword);
 router.delete("/me", deleteMe);
+router.get("/:id", getUserProfile);
+
 export default router;

@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import UserAvatar from "@/components/UserAvatar";
 import { Calendar, Users, MessageSquare } from "lucide-react";
 import { format } from "date-fns";
 
@@ -14,16 +15,20 @@ export default function ProfileHeader({
         <div className="flex flex-col md:flex-row gap-6">
           {/* Avatar */}
           <div className="shrink-0">
-            <div className="w-24 h-24 rounded-full bg-linear-to-br from-purple-400 to-pink-400 flex items-center justify-center text-white text-3xl font-bold">
-              {profile.username?.[0]?.toUpperCase() || "?"}
-            </div>
+            <UserAvatar
+              username={profile.username}
+              avatar={profile.avatar}
+              size="2xl"
+            />
           </div>
 
           {/* Profile Info */}
           <div className="flex-1">
             <div className="flex items-start justify-between mb-4">
               <div>
-                <h1 className="text-2xl font-bold">@{profile.username}</h1>
+                <h1 className="text-2xl font-bold text-foreground">
+                  @{profile.username}
+                </h1>
                 {profile.bio && (
                   <p className="text-muted-foreground mt-2">{profile.bio}</p>
                 )}
@@ -36,7 +41,7 @@ export default function ProfileHeader({
             </div>
 
             {/* Stats */}
-            <div className="flex flex-wrap gap-6 text-sm">
+            <div className="flex flex-wrap gap-6 text-sm text-foreground">
               <div className="flex items-center gap-2">
                 <MessageSquare className="h-4 w-4 text-muted-foreground" />
                 <span>

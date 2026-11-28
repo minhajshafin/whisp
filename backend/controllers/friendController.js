@@ -1,37 +1,51 @@
+import mongoose from "mongoose";
 import User from "../models/userModel.js";
+
+const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
+const idMatches = (a, b) => a?.toString() === b?.toString();
 
 // Send a friend request
 export const sendFriendRequest = async (req, res) => {
-  const { receiverId } = req.body;
+  const { receiverId } = req.body || {};
   const senderId = req.user._id;
 
-  // Validation
-  if (!receiverId || typeof receiverId !== "string") {
-    return res.status(400).json({ message: "Receiver ID is required" });
+  if (!receiverId || typeof receiverId !== "string" || !isValidId(receiverId)) {
+    return res.status(400).json({ message: "Valid receiver ID is required" });
   }
 
-  if (senderId.toString() === receiverId) {
+  if (idMatches(senderId, receiverId)) {
     return res.status(400).json({ message: "Cannot send request to yourself" });
   }
 
   try {
-    const receiver = await User.findById(receiverId);
+    const [receiver, sender] = await Promise.all([
+      User.findById(receiverId),
+      User.findById(senderId),
+    ]);
 
     if (!receiver) return res.status(404).json({ message: "User not found" });
 
-    // Check if already friends
-    if (receiver.friends.some((id) => id.equals(senderId))) {
+    if (receiver.friends.some((id) => idMatches(id, senderId))) {
       return res.status(400).json({ message: "Already friends" });
     }
 
-    // Check if request already sent
-    if (receiver.friendRequests.some((id) => id.equals(senderId))) {
+    if (receiver.friendRequests.some((id) => idMatches(id, senderId))) {
       return res.status(400).json({ message: "Request already sent" });
     }
 
-    // Check if sender is blocked by receiver
-    if (receiver.blocked.some((id) => id.equals(senderId))) {
-      return res.status(403).json({ message: "You are blocked by this user" });
+    if (sender.friendRequests.some((id) => idMatches(id, receiverId))) {
+      return res.status(400).json({
+        message: "This user already sent you a friend request",
+      });
+    }
+
+    if (
+      receiver.blocked.some((id) => idMatches(id, senderId)) ||
+      sender.blocked.some((id) => idMatches(id, receiverId))
+    ) {
+      return res
+        .status(403)
+        .json({ message: "Cannot send friend request to this user" });
     }
 
     receiver.friendRequests.push(senderId);
@@ -40,19 +54,17 @@ export const sendFriendRequest = async (req, res) => {
     res.status(200).json({ message: "Friend request sent" });
   } catch (error) {
     console.error("Send friend request error:", error);
-    res
-      .status(500)
-      .json({ message: "Failed to send request", error: error.message });
+    res.status(500).json({ message: "Failed to send request" });
   }
 };
 
 // Cancel a sent friend request (by sender)
 export const cancelFriendRequest = async (req, res) => {
-  const { receiverId } = req.body; // the user who received the request
+  const { receiverId } = req.body || {};
   const senderId = req.user._id;
 
-  if (!receiverId || typeof receiverId !== "string") {
-    return res.status(400).json({ message: "Receiver ID is required" });
+  if (!receiverId || typeof receiverId !== "string" || !isValidId(receiverId)) {
+    return res.status(400).json({ message: "Valid receiver ID is required" });
   }
 
   try {
@@ -61,7 +73,7 @@ export const cancelFriendRequest = async (req, res) => {
 
     const before = receiver.friendRequests.length;
     receiver.friendRequests = receiver.friendRequests.filter(
-      (id) => id.toString() !== senderId.toString()
+      (id) => !idMatches(id, senderId)
     );
 
     if (receiver.friendRequests.length === before) {
@@ -78,47 +90,48 @@ export const cancelFriendRequest = async (req, res) => {
 
 // Accept a friend request
 export const acceptFriendRequest = async (req, res) => {
-  const { senderId } = req.body;
+  const { senderId } = req.body || {};
   const receiverId = req.user._id;
 
+  if (!senderId || typeof senderId !== "string" || !isValidId(senderId)) {
+    return res.status(400).json({ message: "Valid sender ID is required" });
+  }
+
   try {
-    const receiver = await User.findById(receiverId);
-    const sender = await User.findById(senderId);
+    const [receiver, sender] = await Promise.all([
+      User.findById(receiverId),
+      User.findById(senderId),
+    ]);
 
     if (!receiver) {
       return res.status(404).json({ message: "Receiver not found" });
     }
-
     if (!sender) {
       return res.status(404).json({ message: "Sender not found" });
     }
 
-    if (!receiver.friendRequests.some((id) => id.equals(senderId))) {
+    if (!receiver.friendRequests.some((id) => idMatches(id, senderId))) {
       return res.status(400).json({ message: "No request to accept" });
     }
 
-    // Prevent duplicate friendships
     if (
-      receiver.friends.some((id) => id.equals(senderId)) ||
-      sender.friends.some((id) => id.equals(receiverId))
+      receiver.friends.some((id) => idMatches(id, senderId)) ||
+      sender.friends.some((id) => idMatches(id, receiverId))
     ) {
-      // Clean up pending request if it exists
       receiver.friendRequests = receiver.friendRequests.filter(
-        (id) => id.toString() !== senderId
+        (id) => !idMatches(id, senderId)
       );
       await receiver.save();
       return res.status(400).json({ message: "Already friends" });
     }
 
-    // Remove from friendRequests and add to friends for both users
     receiver.friendRequests = receiver.friendRequests.filter(
-      (id) => id.toString() !== senderId
+      (id) => !idMatches(id, senderId)
     );
     receiver.friends.push(senderId);
     sender.friends.push(receiverId);
 
-    await receiver.save();
-    await sender.save();
+    await Promise.all([receiver.save(), sender.save()]);
 
     res.status(200).json({ message: "Friend request accepted" });
   } catch (error) {
@@ -129,14 +142,18 @@ export const acceptFriendRequest = async (req, res) => {
 
 // Reject a friend request
 export const rejectFriendRequest = async (req, res) => {
-  const { senderId } = req.body;
+  const { senderId } = req.body || {};
   const receiverId = req.user._id;
+
+  if (!senderId || typeof senderId !== "string" || !isValidId(senderId)) {
+    return res.status(400).json({ message: "Valid sender ID is required" });
+  }
 
   try {
     const receiver = await User.findById(receiverId);
 
     receiver.friendRequests = receiver.friendRequests.filter(
-      (id) => id.toString() !== senderId
+      (id) => !idMatches(id, senderId)
     );
 
     await receiver.save();
@@ -152,12 +169,11 @@ export const getFriends = async (req, res) => {
   try {
     const user = await User.findById(req.user._id).populate(
       "friends",
-      "username email blocked"
+      "username avatar"
     );
 
-    // Exclude blocked users
-    const blockedIds = new Set(user.blocked.map((id) => id.toString()));
-    const visibleFriends = user.friends.filter(
+    const blockedIds = new Set((user.blocked || []).map((id) => id.toString()));
+    const visibleFriends = (user.friends || []).filter(
       (friend) => !blockedIds.has(friend._id.toString())
     );
 
@@ -168,14 +184,14 @@ export const getFriends = async (req, res) => {
   }
 };
 
-// Get pending friend requests
+// Get pending incoming friend requests
 export const getFriendRequests = async (req, res) => {
   try {
     const user = await User.findById(req.user._id).populate(
       "friendRequests",
-      "username email"
+      "username avatar"
     );
-    res.status(200).json(user.friendRequests);
+    res.status(200).json(user.friendRequests || []);
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Failed to get friend requests" });
@@ -187,10 +203,9 @@ export const getOutgoingRequests = async (req, res) => {
   try {
     const userId = req.user._id;
 
-    // Find all users who have the current user in their friendRequests
     const usersWithRequest = await User.find({
       friendRequests: userId,
-    }).select("_id username email");
+    }).select("_id username avatar");
 
     res.status(200).json(usersWithRequest);
   } catch (error) {
@@ -204,22 +219,24 @@ export const removeFriend = async (req, res) => {
   const userId = req.user._id;
   const { friendId } = req.params;
 
+  if (!isValidId(friendId)) {
+    return res.status(400).json({ message: "Invalid friend ID" });
+  }
+
   try {
-    const user = await User.findById(userId);
-    const friend = await User.findById(friendId);
+    const [user, friend] = await Promise.all([
+      User.findById(userId),
+      User.findById(friendId),
+    ]);
 
     if (!user || !friend) {
       return res.status(404).json({ message: "User not found" });
     }
 
-    // Remove each other from friends list
-    user.friends = user.friends.filter((id) => id.toString() !== friendId);
-    friend.friends = friend.friends.filter(
-      (id) => id.toString() !== userId.toString()
-    );
+    user.friends = user.friends.filter((id) => !idMatches(id, friendId));
+    friend.friends = friend.friends.filter((id) => !idMatches(id, userId));
 
-    await user.save();
-    await friend.save();
+    await Promise.all([user.save(), friend.save()]);
 
     res.status(200).json({ message: "Friend removed successfully" });
   } catch (error) {
@@ -228,30 +245,28 @@ export const removeFriend = async (req, res) => {
   }
 };
 
-// Get mutual friends between logged-in user and a specific friend
+// Get mutual friends between logged-in user and a specific user
 export const getMutualFriends = async (req, res) => {
+  const { friendId } = req.params;
+  if (!isValidId(friendId)) {
+    return res.status(400).json({ message: "Invalid user ID" });
+  }
+
   try {
     const userId = req.user._id;
-    const { friendId } = req.params;
 
-    // Find both users
-    const user = await User.findById(userId).populate(
-      "friends",
-      "username email"
-    );
-    const friend = await User.findById(friendId).populate(
-      "friends",
-      "username email"
-    );
+    const [user, friend] = await Promise.all([
+      User.findById(userId).populate("friends", "username avatar"),
+      User.findById(friendId).populate("friends", "username avatar"),
+    ]);
 
     if (!user || !friend) {
       return res.status(404).json({ message: "User not found" });
     }
 
-    // Get mutual friends
-    const userFriendIds = user.friends.map((f) => f._id.toString());
+    const userFriendIds = new Set(user.friends.map((f) => f._id.toString()));
     const mutual = friend.friends.filter((f) =>
-      userFriendIds.includes(f._id.toString())
+      userFriendIds.has(f._id.toString())
     );
 
     res.status(200).json(mutual);

@@ -15,6 +15,9 @@ const userSchema = mongoose.Schema(
     isEmailVerified: { type: Boolean, default: false },
     emailVerificationToken: { type: String },
     emailVerificationExpires: { type: Date },
+    // Password reset fields
+    passwordResetToken: { type: String },
+    passwordResetExpires: { type: Date },
     // Security: invalidate old tokens issued before this timestamp
     passwordChangedAt: { type: Date },
   },

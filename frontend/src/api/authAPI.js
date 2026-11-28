@@ -8,3 +8,7 @@ export const verifyEmail = (token) =>
   axiosInstance.get(`/auth/verify-email/${token}`);
 export const resendVerification = (email) =>
   axiosInstance.post("/auth/resend-verification", { email });
+export const forgotPassword = (email) =>
+  axiosInstance.post("/auth/forgot-password", { email });
+export const resetPassword = (token, newPassword) =>
+  axiosInstance.post(`/auth/reset-password/${token}`, { newPassword });

@@ -131,12 +131,12 @@
   }
 
   html {
-    background: #000000;
+    background-color: var(--background);
+    color: var(--foreground);
   }
 
   body {
-    @apply text-foreground relative;
-    background: #000000;
+    @apply bg-background text-foreground relative;
     font-family: "Courier New", "Courier", monospace;
     letter-spacing: 0.02em;
   }
@@ -180,18 +180,9 @@
 
   /* Futuristic navbar with sleek design */
   .neo-glass-navbar {
-    @apply backdrop-blur-xl;
-    background: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.03) 0%,
-      rgba(255, 255, 255, 0.01) 100%
-    );
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-bottom-width: 0;
+    @apply backdrop-blur-xl bg-white/85 border border-zinc-200;
     border-radius: 1rem;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08),
-      0 0 0 1px rgba(255, 255, 255, 0.05) inset,
-      0 1px 0 0 rgba(255, 255, 255, 0.2) inset;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
     position: relative;
     overflow: hidden;
   }

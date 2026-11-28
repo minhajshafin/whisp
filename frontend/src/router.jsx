@@ -5,11 +5,15 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import VerifyEmail from "@/pages/auth/VerifyEmail";
+import ForgotPassword from "@/pages/auth/ForgotPassword";
+import ResetPassword from "@/pages/auth/ResetPassword";
 import Timeline from "@/pages/Timeline";
+import WhisperDetail from "@/pages/WhisperDetail";
 import Profile from "@/pages/Profile";
 import Friends from "@/pages/Friends";
 import Messages from "@/pages/Messages";
 import Settings from "@/pages/Settings";
+import NotFound from "@/pages/NotFound";
 
 const router = createBrowserRouter([
   // Public routes (no navbar)
@@ -19,6 +23,8 @@ const router = createBrowserRouter([
       { path: "/login", element: <Login /> },
       { path: "/register", element: <Register /> },
       { path: "/verify-email/:token", element: <VerifyEmail /> },
+      { path: "/forgot-password", element: <ForgotPassword /> },
+      { path: "/reset-password/:token", element: <ResetPassword /> },
     ],
   },
 
@@ -43,6 +49,14 @@ const router = createBrowserRouter([
         ),
       },
       {
+        path: "/whispers/:id",
+        element: (
+          <ProtectedRoute>
+            <WhisperDetail />
+          </ProtectedRoute>
+        ),
+      },
+      {
         path: "/profile/:id",
         element: (
           <ProtectedRoute>
@@ -51,7 +65,7 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: "/friends",
+        path: "/friends/:friendId?",
         element: (
           <ProtectedRoute>
             <Friends />
@@ -75,10 +89,10 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: "/friends/:friendId?",
+        path: "*",
         element: (
           <ProtectedRoute>
-            <Friends />
+            <NotFound />
           </ProtectedRoute>
         ),
       },

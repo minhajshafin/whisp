@@ -1,15 +1,19 @@
-import { useState, useEffect, useContext, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
-import { AuthContext } from "@/context/AuthContext";
+import { useAuth } from "@/hooks/useAuth";
 import { getFriends } from "@/api/friendAPI";
 import { getConversation, sendMessage } from "@/api/messageAPI";
+import UserAvatar from "@/components/UserAvatar";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Send, MessageSquare, Users, ArrowLeft } from "lucide-react";
+
+const POLL_INTERVAL_MS = 4000;
 
 export default function Messages() {
   const { friendId: paramFriendId } = useParams();
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
 
   const [friends, setFriends] = useState([]);
   const [friendsLoading, setFriendsLoading] = useState(true);
@@ -20,23 +24,23 @@ export default function Messages() {
 
   const [newMessage, setNewMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState("");
 
   const chatEndRef = useRef(null);
   const inputRef = useRef(null);
 
-  // ── Load friends list ────────────────────────────────────────────────────────
   useEffect(() => {
     const load = async () => {
       try {
+        setError("");
         const res = await getFriends();
         setFriends(res.data);
-        // Auto-select from URL param
         if (paramFriendId) {
           const match = res.data.find((f) => f._id === paramFriendId);
           if (match) setSelectedFriend(match);
         }
       } catch (err) {
-        console.error("Failed to load friends:", err);
+        setError(err.response?.data?.message || "Failed to load friends");
       } finally {
         setFriendsLoading(false);
       }
@@ -44,78 +48,79 @@ export default function Messages() {
     load();
   }, [paramFriendId]);
 
-  // ── Load conversation when friend changes ────────────────────────────────────
+  const fetchConversation = useCallback(async (friendId, showSpinner = false) => {
+    if (!friendId) return;
+    if (showSpinner) setMessagesLoading(true);
+    try {
+      const res = await getConversation(friendId);
+      setMessages(res.data);
+      setError("");
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to load messages");
+    } finally {
+      if (showSpinner) setMessagesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!selectedFriend) return;
-    const load = async () => {
-      setMessagesLoading(true);
-      try {
-        const res = await getConversation(selectedFriend._id);
-        setMessages(res.data);
-      } catch (err) {
-        console.error("Failed to load messages:", err);
-      } finally {
-        setMessagesLoading(false);
-      }
-    };
-    load();
+    fetchConversation(selectedFriend._id, true);
     inputRef.current?.focus();
-  }, [selectedFriend]);
 
-  // ── Auto-scroll to bottom on new messages ───────────────────────────────────
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchConversation(selectedFriend._id, false);
+      }
+    }, POLL_INTERVAL_MS);
+
+    return () => clearInterval(timer);
+  }, [selectedFriend, fetchConversation]);
+
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages.length]);
 
-  // ── Send message ─────────────────────────────────────────────────────────────
   const handleSend = async (e) => {
     e.preventDefault();
     const text = newMessage.trim();
     if (!text || !selectedFriend || isSending) return;
     setIsSending(true);
+    setError("");
     try {
       const res = await sendMessage(selectedFriend._id, text);
       setMessages((prev) => [...prev, res.data]);
       setNewMessage("");
     } catch (err) {
-      console.error("Failed to send message:", err);
+      setError(err.response?.data?.message || "Failed to send message");
     } finally {
       setIsSending(false);
     }
   };
 
-  // ── Render ───────────────────────────────────────────────────────────────────
-
-  const Avatar = ({ username, size = "md" }) => {
-    const cls =
-      size === "sm"
-        ? "w-7 h-7 text-xs"
-        : size === "lg"
-        ? "w-10 h-10 text-sm"
-        : "w-8 h-8 text-sm";
-    return (
-      <div
-        className={`${cls} rounded-full bg-gradient-to-br from-violet-100 to-purple-100 dark:from-violet-950 dark:to-purple-950 flex items-center justify-center text-violet-700 dark:text-violet-300 font-medium ring-1 ring-violet-200 dark:ring-violet-800 flex-shrink-0`}
-      >
-        {username?.[0]?.toUpperCase() || "?"}
-      </div>
-    );
-  };
-
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6">
+    <div className="max-w-5xl mx-auto px-2 sm:px-4 py-6">
       <div className="flex items-center gap-3 mb-6 animate-slide-up">
         <h1 className="text-2xl font-semibold text-neo-primary">Messages</h1>
         <span className="text-xl opacity-40">💬</span>
       </div>
 
+      {error && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
       <div
         className="neo-card-dot overflow-hidden animate-slide-up stagger-1"
-        style={{ height: "calc(100vh - 180px)", minHeight: "480px" }}
+        style={{ height: "calc(100vh - 200px)", minHeight: "460px" }}
       >
         <div className="flex h-full">
-          {/* ── Sidebar: friends list ── */}
-          <div className="w-64 flex-shrink-0 border-r border-dashed border-zinc-200 dark:border-zinc-800 flex flex-col">
+          {/* Sidebar: friends list (hidden on mobile when a chat is open) */}
+          <div
+            className={`${
+              selectedFriend ? "hidden md:flex" : "flex"
+            } w-full md:w-64 shrink-0 border-r border-dashed border-zinc-200 dark:border-zinc-800 flex-col`}
+          >
             <div className="px-4 py-3 border-b border-dashed border-zinc-200 dark:border-zinc-800">
               <div className="flex items-center gap-2">
                 <Users className="h-3.5 w-3.5 text-neo-muted" />
@@ -163,7 +168,11 @@ export default function Messages() {
                             : "hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
                         }`}
                       >
-                        <Avatar username={friend.username} size="sm" />
+                        <UserAvatar
+                          username={friend.username}
+                          avatar={friend.avatar}
+                          size="sm"
+                        />
                         <span
                           className={`text-sm truncate ${
                             isSelected
@@ -181,10 +190,13 @@ export default function Messages() {
             </div>
           </div>
 
-          {/* ── Main: chat panel ── */}
-          <div className="flex-1 flex flex-col min-w-0">
+          {/* Main: chat panel (hidden on mobile until a friend is selected) */}
+          <div
+            className={`${
+              selectedFriend ? "flex" : "hidden md:flex"
+            } flex-1 flex-col min-w-0`}
+          >
             {!selectedFriend ? (
-              /* Empty state */
               <div className="flex-1 flex flex-col items-center justify-center text-center px-8">
                 <MessageSquare className="h-12 w-12 text-neo-muted mb-3 opacity-30" />
                 <p className="text-neo-muted text-sm font-medium">
@@ -196,15 +208,20 @@ export default function Messages() {
               </div>
             ) : (
               <>
-                {/* Chat header */}
                 <div className="px-5 py-3 border-b border-dashed border-zinc-200 dark:border-zinc-800 flex items-center gap-3">
                   <button
+                    type="button"
+                    aria-label="Back to friends list"
                     className="md:hidden p-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded"
                     onClick={() => setSelectedFriend(null)}
                   >
                     <ArrowLeft className="h-4 w-4 text-neo-muted" />
                   </button>
-                  <Avatar username={selectedFriend.username} size="md" />
+                  <UserAvatar
+                    username={selectedFriend.username}
+                    avatar={selectedFriend.avatar}
+                    size="md"
+                  />
                   <div>
                     <p className="text-sm font-semibold text-neo-primary">
                       @{selectedFriend.username}
@@ -218,14 +235,15 @@ export default function Messages() {
                   </div>
                 </div>
 
-                {/* Messages area */}
                 <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
                   {messagesLoading ? (
                     <div className="space-y-3">
                       {[1, 2, 3].map((i) => (
                         <div
                           key={i}
-                          className={`flex ${i % 2 === 0 ? "justify-end" : "justify-start"}`}
+                          className={`flex ${
+                            i % 2 === 0 ? "justify-end" : "justify-start"
+                          }`}
                         >
                           <div className="h-9 w-48 skeleton rounded-2xl" />
                         </div>
@@ -245,13 +263,19 @@ export default function Messages() {
                       return (
                         <div
                           key={msg._id}
-                          className={`flex items-end gap-2 ${isOwn ? "justify-end" : "justify-start"}`}
+                          className={`flex items-end gap-2 ${
+                            isOwn ? "justify-end" : "justify-start"
+                          }`}
                         >
                           {!isOwn && (
-                            <Avatar username={selectedFriend.username} size="sm" />
+                            <UserAvatar
+                              username={selectedFriend.username}
+                              avatar={selectedFriend.avatar}
+                              size="sm"
+                            />
                           )}
                           <div
-                            className={`max-w-[70%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
+                            className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed break-words ${
                               isOwn
                                 ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-br-md"
                                 : "neo-card-dot text-neo-primary rounded-bl-md"
@@ -272,7 +296,13 @@ export default function Messages() {
                                 : ""}
                             </p>
                           </div>
-                          {isOwn && <Avatar username={user.username} size="sm" />}
+                          {isOwn && (
+                            <UserAvatar
+                              username={user.username}
+                              avatar={user.avatar}
+                              size="sm"
+                            />
+                          )}
                         </div>
                       );
                     })
@@ -280,10 +310,9 @@ export default function Messages() {
                   <div ref={chatEndRef} />
                 </div>
 
-                {/* Message input */}
                 <form
                   onSubmit={handleSend}
-                  className="px-5 py-4 border-t border-dashed border-zinc-200 dark:border-zinc-800 flex gap-3 items-center"
+                  className="px-4 sm:px-5 py-3.5 border-t border-dashed border-zinc-200 dark:border-zinc-800 flex gap-3 items-center"
                 >
                   <input
                     ref={inputRef}
@@ -298,7 +327,7 @@ export default function Messages() {
                   <Button
                     type="submit"
                     disabled={isSending || !newMessage.trim()}
-                    className="h-9 px-4 btn-glass-mono gap-2 flex-shrink-0"
+                    className="h-9 px-4 btn-glass-mono gap-2 shrink-0"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span className="text-xs">Send</span>

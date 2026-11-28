@@ -1,39 +1,47 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import axiosInstance from "@/api/axiosInstance";
+import * as authAPI from "@/api/authAPI";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 
 export default function VerifyEmail() {
   const { token } = useParams();
   const navigate = useNavigate();
-  const [status, setStatus] = useState("loading"); // loading, success, error
+  const [status, setStatus] = useState("loading");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    const verifyEmail = async () => {
+    let timerId;
+    const verify = async () => {
       try {
-        const res = await axiosInstance.get(`/auth/verify-email/${token}`);
+        const res = await authAPI.verifyEmail(token);
         setStatus("success");
         setMessage(res.data.message);
-
-        // Redirect to login after 3 seconds
-        setTimeout(() => {
+        timerId = setTimeout(() => {
           navigate("/login");
         }, 3000);
       } catch (error) {
         setStatus("error");
         setMessage(
-          error.response?.data?.message || "Failed to verify email. Please try again."
+          error.response?.data?.message ||
+            "Failed to verify email. Please try again."
         );
       }
     };
 
-    if (token) {
-      verifyEmail();
-    }
+    if (token) verify();
+    return () => {
+      if (timerId) clearTimeout(timerId);
+    };
   }, [token, navigate]);
 
   return (
@@ -41,9 +49,7 @@ export default function VerifyEmail() {
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>Email Verification</CardTitle>
-          <CardDescription>
-            Verifying your email address...
-          </CardDescription>
+          <CardDescription>Verifying your email address...</CardDescription>
         </CardHeader>
         <CardContent>
           {status === "loading" && (
@@ -54,12 +60,12 @@ export default function VerifyEmail() {
           )}
 
           {status === "success" && (
-            <Alert className="border-green-500 bg-green-50">
+            <Alert className="border-green-500 bg-green-50 dark:bg-green-950/30">
               <CheckCircle2 className="h-4 w-4 text-green-600" />
-              <AlertDescription className="text-green-800">
+              <AlertDescription className="text-green-800 dark:text-green-300">
                 {message}
                 <br />
-                <span className="text-sm text-green-600 mt-2 inline-block">
+                <span className="text-sm text-green-600 dark:text-green-400 mt-2 inline-block">
                   Redirecting to login page...
                 </span>
               </AlertDescription>

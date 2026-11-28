@@ -1,7 +1,10 @@
+import mongoose from "mongoose";
 import Whisper from "../models/whisperModel.js";
 import User from "../models/userModel.js";
 
-// Simple pagination helper
+const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
+const idMatches = (a, b) => a?.toString() === b?.toString();
+
 const getPagination = (req) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
@@ -9,338 +12,462 @@ const getPagination = (req) => {
   return { page, limit, skip };
 };
 
-// Create a new whisper (protected route)
+const getAllowedUserIds = (user) => {
+  const blockedSet = new Set((user.blocked || []).map((id) => id.toString()));
+  const allowed = (user.friends || []).filter(
+    (friendId) => !blockedSet.has(friendId.toString())
+  );
+  allowed.push(user._id);
+  return allowed;
+};
+
+const canAccessUserWhispers = (viewer, owner) => {
+  const viewerId = viewer._id.toString();
+  const ownerId = owner._id.toString();
+  if (viewerId === ownerId) return true;
+
+  const isFriend = (viewer.friends || []).some((id) => idMatches(id, ownerId));
+  const viewerBlockedOwner = (viewer.blocked || []).some((id) =>
+    idMatches(id, ownerId)
+  );
+  const ownerBlockedViewer = (owner.blocked || []).some((id) =>
+    idMatches(id, viewerId)
+  );
+
+  return isFriend && !viewerBlockedOwner && !ownerBlockedViewer;
+};
+
+const populateWhisperQuery = (query) =>
+  query
+    .populate("user", "username avatar")
+    .populate("comments.user", "username avatar")
+    .populate("comments.replies.user", "username avatar");
+
+const enrichReply = (reply) => {
+  const likes = (reply.likes || []).map((id) => id.toString());
+  const dislikes = (reply.dislikes || []).map((id) => id.toString());
+  return {
+    _id: reply._id,
+    text: reply.text,
+    user: reply.user,
+    likes,
+    dislikes,
+    likeCount: likes.length,
+    dislikeCount: dislikes.length,
+    points: likes.length - dislikes.length,
+    editedAt: reply.editedAt || null,
+    createdAt: reply.createdAt,
+  };
+};
+
+const enrichComment = (comment) => {
+  const likes = (comment.likes || []).map((id) => id.toString());
+  const dislikes = (comment.dislikes || []).map((id) => id.toString());
+  const replies = (comment.replies || [])
+    .map(enrichReply)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+  return {
+    _id: comment._id,
+    text: comment.text,
+    user: comment.user,
+    likes,
+    dislikes,
+    likeCount: likes.length,
+    dislikeCount: dislikes.length,
+    points: likes.length - dislikes.length,
+    editedAt: comment.editedAt || null,
+    createdAt: comment.createdAt,
+    replies,
+  };
+};
+
+export const enrichWhisper = (whisper) => {
+  const likes = (whisper.likes || []).map((id) => id.toString());
+  const dislikes = (whisper.dislikes || []).map((id) => id.toString());
+  const comments = (whisper.comments || [])
+    .map(enrichComment)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+  return {
+    _id: whisper._id,
+    content: whisper.content,
+    user: whisper.user,
+    likes,
+    dislikes,
+    likeCount: likes.length,
+    dislikeCount: dislikes.length,
+    points: likes.length - dislikes.length,
+    editedAt: whisper.editedAt || null,
+    createdAt: whisper.createdAt,
+    comments,
+  };
+};
+
+const applyVoteToggle = (target, userId, voteType) => {
+  const isLike = voteType === "like";
+  const primaryKey = isLike ? "likes" : "dislikes";
+  const oppositeKey = isLike ? "dislikes" : "likes";
+
+  target[oppositeKey] = (target[oppositeKey] || []).filter(
+    (id) => !idMatches(id, userId)
+  );
+
+  const alreadyVoted = (target[primaryKey] || []).some((id) =>
+    idMatches(id, userId)
+  );
+  if (alreadyVoted) {
+    target[primaryKey] = target[primaryKey].filter(
+      (id) => !idMatches(id, userId)
+    );
+    return isLike ? "Like removed" : "Dislike removed";
+  }
+
+  target[primaryKey].push(userId);
+  return isLike ? "Liked" : "Disliked";
+};
+
+const buildPaginatedResponse = (items, totalDocs, page, limit) => {
+  const totalPages = Math.ceil((totalDocs || 0) / limit) || 1;
+  return {
+    data: items,
+    pagination: {
+      page,
+      limit,
+      totalDocs,
+      totalPages,
+      hasPrev: page > 1,
+      hasNext: page < totalPages,
+    },
+  };
+};
+
+// Shared friend-scoped feed query (used by both /timeline and /)
+const fetchFriendFeed = async (req, res) => {
+  const viewer = await User.findById(req.user._id).select("friends blocked");
+  if (!viewer) return res.status(404).json({ message: "User not found" });
+
+  // Exclude users who blocked the viewer as well
+  const blockers = await User.find({
+    _id: { $in: viewer.friends },
+    blocked: viewer._id,
+  }).select("_id");
+  const blockerSet = new Set(blockers.map((u) => u._id.toString()));
+
+  const allowedUsers = getAllowedUserIds(viewer).filter(
+    (id) => !blockerSet.has(id.toString())
+  );
+
+  const wantsPagination = Boolean(req.query.page || req.query.limit);
+  const { page, limit, skip } = getPagination(req);
+  const sortMode = req.query.sort === "top" ? "top" : "new";
+
+  if (sortMode === "top") {
+    const allFeed = await populateWhisperQuery(
+      Whisper.find({ user: { $in: allowedUsers } })
+    );
+    const sorted = allFeed
+      .map(enrichWhisper)
+      .sort(
+        (a, b) =>
+          b.points - a.points || new Date(b.createdAt) - new Date(a.createdAt)
+      );
+
+    if (!wantsPagination) return res.status(200).json(sorted);
+    const sliced = sorted.slice(skip, skip + limit);
+    return res
+      .status(200)
+      .json(buildPaginatedResponse(sliced, sorted.length, page, limit));
+  }
+
+  const [totalDocs, feed] = await Promise.all([
+    wantsPagination
+      ? Whisper.countDocuments({ user: { $in: allowedUsers } })
+      : Promise.resolve(null),
+    populateWhisperQuery(
+      Whisper.find({ user: { $in: allowedUsers } })
+        .sort({ createdAt: -1 })
+        .skip(wantsPagination ? skip : 0)
+        .limit(wantsPagination ? limit : 0)
+    ),
+  ]);
+
+  const enrichedFeed = feed.map(enrichWhisper);
+  if (!wantsPagination) return res.status(200).json(enrichedFeed);
+
+  return res
+    .status(200)
+    .json(buildPaginatedResponse(enrichedFeed, totalDocs, page, limit));
+};
+
+// Create a new whisper
 export const createWhisper = async (req, res) => {
   try {
-    const { content } = req.body;
-
-    if (!content || typeof content !== "string" || !content.trim()) {
+    const rawContent = req.body?.content;
+    if (typeof rawContent !== "string" || !rawContent.trim()) {
       return res.status(400).json({ message: "Content is required" });
+    }
+    const content = rawContent.trim();
+    if (content.length > 280) {
+      return res
+        .status(400)
+        .json({ message: "Whisper cannot exceed 280 characters" });
     }
 
     const whisper = await Whisper.create({
-      user: req.user._id, // from JWT middleware
-      content: content.trim(),
+      user: req.user._id,
+      content,
     });
 
-    // Populate user field before sending response
-    await whisper.populate("user", "username");
-
-    // Return enriched format matching timeline
-    const enrichedWhisper = {
-      _id: whisper._id,
-      content: whisper.content,
-      user: whisper.user,
-      likes: whisper.likes || [],
-      dislikes: whisper.dislikes || [],
-      likeCount: 0,
-      dislikeCount: 0,
-      points: 0,
-      createdAt: whisper.createdAt,
-      comments: [],
-    };
-
-    res.status(201).json(enrichedWhisper);
+    await whisper.populate("user", "username avatar");
+    res.status(201).json(enrichWhisper(whisper));
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Failed to create whisper" });
   }
 };
 
-// Get all whispers (public route)
+// Friend-scoped feed alias
 export const getWhispers = async (req, res) => {
   try {
-    const wantsPagination = Boolean(req.query.page || req.query.limit);
-
-    if (!wantsPagination) {
-      const whispers = await Whisper.find()
-        .sort({ createdAt: -1 })
-        .populate("user", "username");
-      return res.status(200).json(whispers);
-    }
-
-    const { page, limit, skip } = getPagination(req);
-    const [totalDocs, whispers] = await Promise.all([
-      Whisper.countDocuments({}),
-      Whisper.find()
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .populate("user", "username"),
-    ]);
-
-    const totalPages = Math.ceil(totalDocs / limit) || 1;
-    return res.status(200).json({
-      data: whispers,
-      pagination: {
-        page,
-        limit,
-        totalDocs,
-        totalPages,
-        hasPrev: page > 1,
-        hasNext: page < totalPages,
-      },
-    });
+    await fetchFriendFeed(req, res);
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Failed to fetch whispers" });
   }
 };
 
-// Get whispers by a specific user (public route)
-export const getWhispersByUser = async (req, res) => {
-  try {
-    const { userId } = req.params;
-    const whispers = await Whisper.find({ user: userId })
-      .sort({ createdAt: -1 })
-      .populate("user", "username avatar");
-
-    const enriched = whispers.map((w) => ({
-      _id: w._id,
-      content: w.content,
-      user: w.user,
-      likes: w.likes,
-      dislikes: w.dislikes,
-      likeCount: w.likes.length,
-      dislikeCount: w.dislikes.length,
-      points: w.likes.length - w.dislikes.length,
-      comments: w.comments,
-      createdAt: w.createdAt,
-    }));
-
-    res.status(200).json(enriched);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to fetch user whispers" });
-  }
-};
-
 // Timeline feed for logged-in user
 export const getTimeline = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id);
-    if (!user) return res.status(404).json({ message: "User not found" });
-
-    // Include only whispers from self and friends, excluding blocked users
-    const allowedUsers = user.friends.filter(
-      (friendId) => !user.blocked.includes(friendId)
-    );
-    allowedUsers.push(user._id); // include self
-
-    const wantsPagination = Boolean(req.query.page || req.query.limit);
-    const { page, limit, skip } = getPagination(req);
-
-    const [totalDocs, feed] = await Promise.all([
-      wantsPagination
-        ? Whisper.countDocuments({ user: { $in: allowedUsers } })
-        : Promise.resolve(null),
-      Whisper.find({ user: { $in: allowedUsers } })
-        .sort({ createdAt: -1 })
-        .skip(wantsPagination ? skip : 0)
-        .limit(wantsPagination ? limit : 0)
-        .populate("user", "username avatar") // whisper author
-        .populate("comments.user", "username avatar") // comment authors
-        .populate("comments.replies.user", "username avatar"), // reply authors
-    ]);
-
-    // Build enriched feed
-    const enrichedFeed = feed.map((whisper) => {
-      const likeCount = whisper.likes?.length || 0;
-      const dislikeCount = whisper.dislikes?.length || 0;
-      const points = likeCount - dislikeCount;
-
-      const comments = whisper.comments
-        ?.map((comment) => {
-          const commentLikeCount = comment.likes?.length || 0;
-          const commentDislikeCount = comment.dislikes?.length || 0;
-          const commentPoints = commentLikeCount - commentDislikeCount;
-
-          const replies = comment.replies
-            ?.map((reply) => ({
-              _id: reply._id,
-              text: reply.text,
-              user: reply.user,
-              createdAt: reply.createdAt,
-              likeCount: reply.likes?.length || 0,
-              dislikeCount: reply.dislikes?.length || 0,
-              points:
-                (reply.likes?.length || 0) - (reply.dislikes?.length || 0),
-            }))
-            .sort((a, b) => b.createdAt - a.createdAt);
-
-          return {
-            _id: comment._id,
-            text: comment.text,
-            user: comment.user,
-            createdAt: comment.createdAt,
-            likeCount: commentLikeCount,
-            dislikeCount: commentDislikeCount,
-            points: commentPoints,
-            replies,
-          };
-        })
-        .sort((a, b) => b.createdAt - a.createdAt);
-
-      return {
-        _id: whisper._id,
-        content: whisper.content,
-        user: whisper.user,
-        likes: whisper.likes,
-        dislikes: whisper.dislikes,
-        likeCount,
-        dislikeCount,
-        points,
-        createdAt: whisper.createdAt,
-        comments,
-      };
-    });
-
-    if (!wantsPagination) {
-      return res.status(200).json(enrichedFeed);
-    }
-
-    const totalPages = Math.ceil((totalDocs || 0) / limit) || 1;
-    return res.status(200).json({
-      data: enrichedFeed,
-      pagination: {
-        page,
-        limit,
-        totalDocs,
-        totalPages,
-        hasPrev: page > 1,
-        hasNext: page < totalPages,
-      },
-    });
+    await fetchFriendFeed(req, res);
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Failed to fetch timeline" });
   }
 };
 
-// Like a whisper
-export const likeWhisper = async (req, res) => {
+// Get whispers by a specific user (friends or self only)
+export const getWhispersByUser = async (req, res) => {
+  const { userId } = req.params;
+  if (!isValidId(userId)) {
+    return res.status(400).json({ message: "Invalid user ID" });
+  }
+
   try {
-    const whisper = await Whisper.findById(req.params.id);
+    const [viewer, owner] = await Promise.all([
+      User.findById(req.user._id).select("friends blocked"),
+      User.findById(userId).select("friends blocked"),
+    ]);
+
+    if (!owner) return res.status(404).json({ message: "User not found" });
+
+    if (!canAccessUserWhispers(viewer, owner)) {
+      return res
+        .status(403)
+        .json({ message: "Only friends can view this user's whispers" });
+    }
+
+    const wantsPagination = Boolean(req.query.page || req.query.limit);
+    const { page, limit, skip } = getPagination(req);
+
+    const [totalDocs, whispers] = await Promise.all([
+      wantsPagination
+        ? Whisper.countDocuments({ user: userId })
+        : Promise.resolve(null),
+      populateWhisperQuery(
+        Whisper.find({ user: userId })
+          .sort({ createdAt: -1 })
+          .skip(wantsPagination ? skip : 0)
+          .limit(wantsPagination ? limit : 0)
+      ),
+    ]);
+
+    const enriched = whispers.map(enrichWhisper);
+    if (!wantsPagination) return res.status(200).json(enriched);
+
+    return res
+      .status(200)
+      .json(buildPaginatedResponse(enriched, totalDocs, page, limit));
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Failed to fetch user whispers" });
+  }
+};
+
+// Get a single whisper by ID (friends or self only)
+export const getWhisperById = async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) {
+    return res.status(400).json({ message: "Invalid whisper ID" });
+  }
+
+  try {
+    const whisper = await populateWhisperQuery(Whisper.findById(id));
     if (!whisper) return res.status(404).json({ message: "Whisper not found" });
 
-    const userId = req.user._id.toString();
+    const [viewer, owner] = await Promise.all([
+      User.findById(req.user._id).select("friends blocked"),
+      User.findById(whisper.user._id).select("blocked"),
+    ]);
 
-    // Remove user from dislikes if present
-    whisper.dislikes = whisper.dislikes.filter(
-      (id) => id.toString() !== userId
+    if (!owner || !canAccessUserWhispers(viewer, owner)) {
+      return res
+        .status(403)
+        .json({ message: "Not authorized to view this whisper" });
+    }
+
+    return res.status(200).json(enrichWhisper(whisper));
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ message: "Failed to fetch whisper" });
+  }
+};
+
+// Edit own whisper
+export const updateWhisper = async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) {
+    return res.status(400).json({ message: "Invalid whisper ID" });
+  }
+
+  try {
+    const rawContent = req.body?.content;
+    if (typeof rawContent !== "string" || !rawContent.trim()) {
+      return res.status(400).json({ message: "Content is required" });
+    }
+    const content = rawContent.trim();
+    if (content.length > 280) {
+      return res
+        .status(400)
+        .json({ message: "Whisper cannot exceed 280 characters" });
+    }
+
+    const whisper = await Whisper.findById(id);
+    if (!whisper) return res.status(404).json({ message: "Whisper not found" });
+
+    if (!idMatches(whisper.user, req.user._id)) {
+      return res
+        .status(403)
+        .json({ message: "Not authorized to edit this whisper" });
+    }
+
+    whisper.content = content;
+    whisper.editedAt = new Date();
+    await whisper.save();
+
+    const populated = await populateWhisperQuery(Whisper.findById(whisper._id));
+    return res.status(200).json(enrichWhisper(populated));
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ message: "Failed to update whisper" });
+  }
+};
+
+// Delete own whisper
+export const deleteWhisper = async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) {
+    return res.status(400).json({ message: "Invalid whisper ID" });
+  }
+
+  try {
+    const whisper = await Whisper.findById(id);
+    if (!whisper) return res.status(404).json({ message: "Whisper not found" });
+
+    if (!idMatches(whisper.user, req.user._id)) {
+      return res
+        .status(403)
+        .json({ message: "Not authorized to delete this whisper" });
+    }
+
+    await whisper.deleteOne();
+    return res.status(200).json({ message: "Whisper deleted" });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ message: "Failed to delete whisper" });
+  }
+};
+
+// Shared helper to load a whisper and authorize friend/self interaction
+const loadAuthorizedWhisper = async (whisperId, viewerId) => {
+  if (!isValidId(whisperId)) {
+    return { status: 400, message: "Invalid whisper ID" };
+  }
+  const whisper = await Whisper.findById(whisperId);
+  if (!whisper) {
+    return { status: 404, message: "Whisper not found" };
+  }
+  const [viewer, owner] = await Promise.all([
+    User.findById(viewerId).select("friends blocked"),
+    User.findById(whisper.user).select("blocked"),
+  ]);
+  if (!owner || !canAccessUserWhispers(viewer, owner)) {
+    return {
+      status: 403,
+      message: "Not authorized to interact with this whisper",
+    };
+  }
+  return { whisper };
+};
+
+const handleWhisperVote = async (req, res, voteType) => {
+  try {
+    const { whisper, status, message } = await loadAuthorizedWhisper(
+      req.params.id,
+      req.user._id
     );
+    if (!whisper) return res.status(status).json({ message });
 
-    // Toggle like
-    if (whisper.likes.some((id) => id.toString() === userId)) {
-      whisper.likes = whisper.likes.filter((id) => id.toString() !== userId);
-      await whisper.save();
-      const likeCount = whisper.likes.length;
-      const dislikeCount = whisper.dislikes.length;
-      const points = likeCount - dislikeCount;
-      return res
-        .status(200)
-        .json({ message: "Like removed", likeCount, dislikeCount, points });
-    } else {
-      whisper.likes.push(userId);
-      await whisper.save();
-      const likeCount = whisper.likes.length;
-      const dislikeCount = whisper.dislikes.length;
-      const points = likeCount - dislikeCount;
-      return res
-        .status(200)
-        .json({ message: "Liked", likeCount, dislikeCount, points });
-    }
+    const toggleMsg = applyVoteToggle(whisper, req.user._id, voteType);
+    await whisper.save();
+
+    const likeCount = whisper.likes.length;
+    const dislikeCount = whisper.dislikes.length;
+    return res.status(200).json({
+      message: toggleMsg,
+      likeCount,
+      dislikeCount,
+      points: likeCount - dislikeCount,
+    });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: "Failed to like whisper" });
+    return res.status(500).json({ message: `Failed to ${voteType} whisper` });
   }
 };
 
-// Dislike a whisper
-export const dislikeWhisper = async (req, res) => {
-  try {
-    const whisper = await Whisper.findById(req.params.id);
-    if (!whisper) return res.status(404).json({ message: "Whisper not found" });
-
-    const userId = req.user._id.toString();
-
-    // Remove user from likes if present
-    whisper.likes = whisper.likes.filter((id) => id.toString() !== userId);
-
-    // Toggle dislike
-    if (whisper.dislikes.some((id) => id.toString() === userId)) {
-      whisper.dislikes = whisper.dislikes.filter(
-        (id) => id.toString() !== userId
-      );
-      await whisper.save();
-      const likeCount = whisper.likes.length;
-      const dislikeCount = whisper.dislikes.length;
-      const points = likeCount - dislikeCount;
-      return res
-        .status(200)
-        .json({ message: "Dislike removed", likeCount, dislikeCount, points });
-    } else {
-      whisper.dislikes.push(userId);
-      await whisper.save();
-      const likeCount = whisper.likes.length;
-      const dislikeCount = whisper.dislikes.length;
-      const points = likeCount - dislikeCount;
-      return res
-        .status(200)
-        .json({ message: "Disliked", likeCount, dislikeCount, points });
-    }
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to dislike whisper" });
-  }
-};
+export const likeWhisper = (req, res) => handleWhisperVote(req, res, "like");
+export const dislikeWhisper = (req, res) =>
+  handleWhisperVote(req, res, "dislike");
 
 // Add a comment
 export const addComment = async (req, res) => {
   try {
-    const whisper = await Whisper.findById(req.params.id).populate("user");
-    if (!whisper) return res.status(404).json({ message: "Whisper not found" });
-
-    // Check if user can interact with this whisper
-    const currentUser = await User.findById(req.user._id);
-    const whisperOwnerId = whisper.user._id.toString();
-    const currentUserId = req.user._id.toString();
-
-    // Allow if it's own whisper or if they're friends and not blocked
-    const isFriend = currentUser.friends.some(
-      (friendId) => friendId.toString() === whisperOwnerId
+    const { whisper, status, message } = await loadAuthorizedWhisper(
+      req.params.id,
+      req.user._id
     );
-    const isBlocked = currentUser.blocked.includes(whisperOwnerId);
-    const isBlockedBy = whisper.user.blocked?.includes(currentUserId);
+    if (!whisper) return res.status(status).json({ message });
 
-    if (
-      whisperOwnerId !== currentUserId &&
-      (!isFriend || isBlocked || isBlockedBy)
-    ) {
-      return res
-        .status(403)
-        .json({ message: "Not authorized to comment on this whisper" });
-    }
-
-    if (!req.body.text || !req.body.text.trim()) {
+    const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    if (!text) {
       return res.status(400).json({ message: "Comment text is required" });
     }
+    if (text.length > 500) {
+      return res
+        .status(400)
+        .json({ message: "Comment cannot exceed 500 characters" });
+    }
 
-    const newComment = {
-      user: req.user._id,
-      text: req.body.text.trim(),
-    };
-
-    whisper.comments.push(newComment);
+    whisper.comments.push({ user: req.user._id, text });
     await whisper.save();
 
-    // Get the newly added comment and populate user info
     const addedComment = whisper.comments[whisper.comments.length - 1];
     await addedComment.populate("user", "username avatar");
 
     res.status(201).json({
       message: "Comment added",
-      comment: addedComment,
+      comment: enrichComment(addedComment),
     });
   } catch (error) {
     console.error(error);
@@ -350,52 +477,39 @@ export const addComment = async (req, res) => {
 
 // Reply to a comment
 export const replyToComment = async (req, res) => {
+  if (!isValidId(req.params.commentId)) {
+    return res.status(400).json({ message: "Invalid comment ID" });
+  }
+
   try {
-    const whisper = await Whisper.findById(req.params.id).populate("user");
-    if (!whisper) return res.status(404).json({ message: "Whisper not found" });
+    const { whisper, status, message } = await loadAuthorizedWhisper(
+      req.params.id,
+      req.user._id
+    );
+    if (!whisper) return res.status(status).json({ message });
 
     const comment = whisper.comments.id(req.params.commentId);
     if (!comment) return res.status(404).json({ message: "Comment not found" });
 
-    // Check if user can interact with this whisper
-    const currentUser = await User.findById(req.user._id);
-    const whisperOwnerId = whisper.user._id.toString();
-    const currentUserId = req.user._id.toString();
-
-    const isFriend = currentUser.friends.some(
-      (friendId) => friendId.toString() === whisperOwnerId
-    );
-    const isBlocked = currentUser.blocked.includes(whisperOwnerId);
-    const isBlockedBy = whisper.user.blocked?.includes(currentUserId);
-
-    if (
-      whisperOwnerId !== currentUserId &&
-      (!isFriend || isBlocked || isBlockedBy)
-    ) {
-      return res
-        .status(403)
-        .json({ message: "Not authorized to reply to this comment" });
-    }
-
-    if (!req.body.text || !req.body.text.trim()) {
+    const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    if (!text) {
       return res.status(400).json({ message: "Reply text is required" });
     }
+    if (text.length > 500) {
+      return res
+        .status(400)
+        .json({ message: "Reply cannot exceed 500 characters" });
+    }
 
-    const reply = {
-      user: req.user._id,
-      text: req.body.text.trim(),
-    };
-
-    comment.replies.push(reply);
+    comment.replies.push({ user: req.user._id, text });
     await whisper.save();
 
-    // Get the newly added reply and populate user info
     const addedReply = comment.replies[comment.replies.length - 1];
     await addedReply.populate("user", "username avatar");
 
     res.status(201).json({
       message: "Reply added",
-      reply: addedReply,
+      reply: enrichReply(addedReply),
     });
   } catch (error) {
     console.error(error);
@@ -405,31 +519,54 @@ export const replyToComment = async (req, res) => {
 
 // Edit a comment
 export const editComment = async (req, res) => {
+  if (!isValidId(req.params.id) || !isValidId(req.params.commentId)) {
+    return res.status(400).json({ message: "Invalid ID" });
+  }
+
   try {
+    const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    if (!text) {
+      return res.status(400).json({ message: "Comment text is required" });
+    }
+    if (text.length > 500) {
+      return res
+        .status(400)
+        .json({ message: "Comment cannot exceed 500 characters" });
+    }
+
     const whisper = await Whisper.findById(req.params.id);
     if (!whisper) return res.status(404).json({ message: "Whisper not found" });
 
     const comment = whisper.comments.id(req.params.commentId);
     if (!comment) return res.status(404).json({ message: "Comment not found" });
 
-    if (comment.user.toString() !== req.user._id.toString()) {
+    if (!idMatches(comment.user, req.user._id)) {
       return res
         .status(403)
         .json({ message: "Not authorized to edit this comment" });
     }
 
-    comment.text = req.body.text || comment.text;
+    comment.text = text;
+    comment.editedAt = new Date();
     await whisper.save();
 
-    res.status(200).json({ message: "Comment updated" });
+    res.status(200).json({
+      message: "Comment updated",
+      text: comment.text,
+      editedAt: comment.editedAt,
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Failed to edit comment" });
   }
 };
 
-// Delete a comment
+// Delete a comment (author or whisper owner)
 export const deleteComment = async (req, res) => {
+  if (!isValidId(req.params.id) || !isValidId(req.params.commentId)) {
+    return res.status(400).json({ message: "Invalid ID" });
+  }
+
   try {
     const whisper = await Whisper.findById(req.params.id);
     if (!whisper) return res.status(404).json({ message: "Whisper not found" });
@@ -437,10 +574,9 @@ export const deleteComment = async (req, res) => {
     const comment = whisper.comments.id(req.params.commentId);
     if (!comment) return res.status(404).json({ message: "Comment not found" });
 
-    // Allow only the comment owner or the whisper owner
     if (
-      comment.user.toString() !== req.user._id.toString() &&
-      whisper.user.toString() !== req.user._id.toString()
+      !idMatches(comment.user, req.user._id) &&
+      !idMatches(whisper.user, req.user._id)
     ) {
       return res
         .status(403)
@@ -459,7 +595,25 @@ export const deleteComment = async (req, res) => {
 
 // Edit a reply
 export const editReply = async (req, res) => {
+  if (
+    !isValidId(req.params.id) ||
+    !isValidId(req.params.commentId) ||
+    !isValidId(req.params.replyId)
+  ) {
+    return res.status(400).json({ message: "Invalid ID" });
+  }
+
   try {
+    const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    if (!text) {
+      return res.status(400).json({ message: "Reply text is required" });
+    }
+    if (text.length > 500) {
+      return res
+        .status(400)
+        .json({ message: "Reply cannot exceed 500 characters" });
+    }
+
     const whisper = await Whisper.findById(req.params.id);
     if (!whisper) return res.status(404).json({ message: "Whisper not found" });
 
@@ -469,24 +623,37 @@ export const editReply = async (req, res) => {
     const reply = comment.replies.id(req.params.replyId);
     if (!reply) return res.status(404).json({ message: "Reply not found" });
 
-    if (reply.user.toString() !== req.user._id.toString()) {
+    if (!idMatches(reply.user, req.user._id)) {
       return res
         .status(403)
         .json({ message: "Not authorized to edit this reply" });
     }
 
-    reply.text = req.body.text || reply.text;
+    reply.text = text;
+    reply.editedAt = new Date();
     await whisper.save();
 
-    res.status(200).json({ message: "Reply updated" });
+    res.status(200).json({
+      message: "Reply updated",
+      text: reply.text,
+      editedAt: reply.editedAt,
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Failed to edit reply" });
   }
 };
 
-// Delete a reply
+// Delete a reply (author or whisper owner)
 export const deleteReply = async (req, res) => {
+  if (
+    !isValidId(req.params.id) ||
+    !isValidId(req.params.commentId) ||
+    !isValidId(req.params.replyId)
+  ) {
+    return res.status(400).json({ message: "Invalid ID" });
+  }
+
   try {
     const whisper = await Whisper.findById(req.params.id);
     if (!whisper) return res.status(404).json({ message: "Whisper not found" });
@@ -497,10 +664,9 @@ export const deleteReply = async (req, res) => {
     const reply = comment.replies.id(req.params.replyId);
     if (!reply) return res.status(404).json({ message: "Reply not found" });
 
-    // Allow only the reply author or whisper owner
     if (
-      reply.user.toString() !== req.user._id.toString() &&
-      whisper.user.toString() !== req.user._id.toString()
+      !idMatches(reply.user, req.user._id) &&
+      !idMatches(whisper.user, req.user._id)
     ) {
       return res
         .status(403)
@@ -517,114 +683,57 @@ export const deleteReply = async (req, res) => {
   }
 };
 
-// Like a comment
-export const likeComment = async (req, res) => {
+const handleCommentVote = async (req, res, voteType) => {
   const { id: whisperId, commentId } = req.params;
-  const userId = req.user._id.toString();
+  if (!isValidId(commentId)) {
+    return res.status(400).json({ message: "Invalid comment ID" });
+  }
 
   try {
-    const whisper = await Whisper.findById(whisperId);
-    if (!whisper) return res.status(404).json({ message: "Whisper not found" });
-
-    const comment = whisper.comments.id(commentId);
-    if (!comment) return res.status(404).json({ message: "Comment not found" });
-
-    // Remove from dislikes if present
-    comment.dislikes = comment.dislikes.filter(
-      (id) => id.toString() !== userId
+    const { whisper, status, message } = await loadAuthorizedWhisper(
+      whisperId,
+      req.user._id
     );
-
-    if (comment.likes.some((id) => id.toString() === userId)) {
-      comment.likes = comment.likes.filter((id) => id.toString() !== userId);
-      await whisper.save();
-      const likeCount = comment.likes.length;
-      const dislikeCount = comment.dislikes.length;
-      const points = likeCount - dislikeCount;
-      return res.status(200).json({
-        message: "Like removed",
-        comment,
-        likeCount,
-        dislikeCount,
-        points,
-      });
-    }
-
-    comment.likes.push(userId);
-    await whisper.save();
-    {
-      const likeCount = comment.likes.length;
-      const dislikeCount = comment.dislikes.length;
-      const points = likeCount - dislikeCount;
-      res
-        .status(200)
-        .json({ message: "Liked", comment, likeCount, dislikeCount, points });
-    }
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to like comment" });
-  }
-};
-
-// Dislike a comment
-export const dislikeComment = async (req, res) => {
-  const { id: whisperId, commentId } = req.params;
-  const userId = req.user._id.toString();
-
-  try {
-    const whisper = await Whisper.findById(whisperId);
-    if (!whisper) return res.status(404).json({ message: "Whisper not found" });
+    if (!whisper) return res.status(status).json({ message });
 
     const comment = whisper.comments.id(commentId);
     if (!comment) return res.status(404).json({ message: "Comment not found" });
 
-    // Remove from likes if present
-    comment.likes = comment.likes.filter((id) => id.toString() !== userId);
-
-    if (comment.dislikes.some((id) => id.toString() === userId)) {
-      comment.dislikes = comment.dislikes.filter(
-        (id) => id.toString() !== userId
-      );
-      await whisper.save();
-      const likeCount = comment.likes.length;
-      const dislikeCount = comment.dislikes.length;
-      const points = likeCount - dislikeCount;
-      return res.status(200).json({
-        message: "Dislike removed",
-        comment,
-        likeCount,
-        dislikeCount,
-        points,
-      });
-    }
-
-    comment.dislikes.push(userId);
+    const toggleMsg = applyVoteToggle(comment, req.user._id, voteType);
     await whisper.save();
-    {
-      const likeCount = comment.likes.length;
-      const dislikeCount = comment.dislikes.length;
-      const points = likeCount - dislikeCount;
-      res.status(200).json({
-        message: "Disliked",
-        comment,
-        likeCount,
-        dislikeCount,
-        points,
-      });
-    }
+
+    const likes = comment.likes.map((id) => id.toString());
+    const dislikes = comment.dislikes.map((id) => id.toString());
+    return res.status(200).json({
+      message: toggleMsg,
+      likes,
+      dislikes,
+      likeCount: likes.length,
+      dislikeCount: dislikes.length,
+      points: likes.length - dislikes.length,
+    });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: "Failed to dislike comment" });
+    return res.status(500).json({ message: `Failed to ${voteType} comment` });
   }
 };
 
-// Like a reply
-export const likeReply = async (req, res) => {
+export const likeComment = (req, res) => handleCommentVote(req, res, "like");
+export const dislikeComment = (req, res) =>
+  handleCommentVote(req, res, "dislike");
+
+const handleReplyVote = async (req, res, voteType) => {
   const { id: whisperId, commentId, replyId } = req.params;
-  const userId = req.user._id.toString();
+  if (!isValidId(commentId) || !isValidId(replyId)) {
+    return res.status(400).json({ message: "Invalid ID" });
+  }
 
   try {
-    const whisper = await Whisper.findById(whisperId);
-    if (!whisper) return res.status(404).json({ message: "Whisper not found" });
+    const { whisper, status, message } = await loadAuthorizedWhisper(
+      whisperId,
+      req.user._id
+    );
+    if (!whisper) return res.status(status).json({ message });
 
     const comment = whisper.comments.id(commentId);
     if (!comment) return res.status(404).json({ message: "Comment not found" });
@@ -632,87 +741,24 @@ export const likeReply = async (req, res) => {
     const reply = comment.replies.id(replyId);
     if (!reply) return res.status(404).json({ message: "Reply not found" });
 
-    // Remove from dislikes if present
-    reply.dislikes = reply.dislikes.filter((id) => id.toString() !== userId);
-
-    // Toggle like
-    if (reply.likes.some((id) => id.toString() === userId)) {
-      reply.likes = reply.likes.filter((id) => id.toString() !== userId);
-      await whisper.save();
-      const likeCount = reply.likes.length;
-      const dislikeCount = reply.dislikes.length;
-      const points = likeCount - dislikeCount;
-      return res.status(200).json({
-        message: "Like removed",
-        reply,
-        likeCount,
-        dislikeCount,
-        points,
-      });
-    }
-
-    reply.likes.push(userId);
+    const toggleMsg = applyVoteToggle(reply, req.user._id, voteType);
     await whisper.save();
-    {
-      const likeCount = reply.likes.length;
-      const dislikeCount = reply.dislikes.length;
-      const points = likeCount - dislikeCount;
-      res
-        .status(200)
-        .json({ message: "Liked", reply, likeCount, dislikeCount, points });
-    }
+
+    const likes = reply.likes.map((id) => id.toString());
+    const dislikes = reply.dislikes.map((id) => id.toString());
+    return res.status(200).json({
+      message: toggleMsg,
+      likes,
+      dislikes,
+      likeCount: likes.length,
+      dislikeCount: dislikes.length,
+      points: likes.length - dislikes.length,
+    });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: "Failed to like reply" });
+    return res.status(500).json({ message: `Failed to ${voteType} reply` });
   }
 };
 
-// Dislike a reply
-export const dislikeReply = async (req, res) => {
-  const { id: whisperId, commentId, replyId } = req.params;
-  const userId = req.user._id.toString();
-
-  try {
-    const whisper = await Whisper.findById(whisperId);
-    if (!whisper) return res.status(404).json({ message: "Whisper not found" });
-
-    const comment = whisper.comments.id(commentId);
-    if (!comment) return res.status(404).json({ message: "Comment not found" });
-
-    const reply = comment.replies.id(replyId);
-    if (!reply) return res.status(404).json({ message: "Reply not found" });
-
-    // Remove from likes if present
-    reply.likes = reply.likes.filter((id) => id.toString() !== userId);
-
-    // Toggle dislike
-    if (reply.dislikes.some((id) => id.toString() === userId)) {
-      reply.dislikes = reply.dislikes.filter((id) => id.toString() !== userId);
-      await whisper.save();
-      const likeCount = reply.likes.length;
-      const dislikeCount = reply.dislikes.length;
-      const points = likeCount - dislikeCount;
-      return res.status(200).json({
-        message: "Dislike removed",
-        reply,
-        likeCount,
-        dislikeCount,
-        points,
-      });
-    }
-
-    reply.dislikes.push(userId);
-    await whisper.save();
-    {
-      const likeCount = reply.likes.length;
-      const dislikeCount = reply.dislikes.length;
-      const points = likeCount - dislikeCount;
-      res
-        .status(200)
-        .json({ message: "Disliked", reply, likeCount, dislikeCount, points });
-    }
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to dislike reply" });
-  }
-};
+export const likeReply = (req, res) => handleReplyVote(req, res, "like");
+export const dislikeReply = (req, res) => handleReplyVote(req, res, "dislike");

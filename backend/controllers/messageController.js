@@ -1,13 +1,16 @@
+import mongoose from "mongoose";
 import Message from "../models/messageModel.js";
 import User from "../models/userModel.js";
 
+const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
+const idMatches = (a, b) => a?.toString() === b?.toString();
+
 export const sendMessage = async (req, res) => {
-  const { receiverId, content } = req.body;
+  const { receiverId, content } = req.body || {};
   const senderId = req.user._id;
 
-  // Simple validation
-  if (!receiverId || typeof receiverId !== "string") {
-    return res.status(400).json({ message: "Receiver ID required." });
+  if (!receiverId || typeof receiverId !== "string" || !isValidId(receiverId)) {
+    return res.status(400).json({ message: "Valid receiver ID required." });
   }
   if (
     !content ||
@@ -21,23 +24,23 @@ export const sendMessage = async (req, res) => {
   }
 
   try {
-    const receiver = await User.findById(receiverId);
+    const [receiver, sender] = await Promise.all([
+      User.findById(receiverId),
+      User.findById(senderId),
+    ]);
     if (!receiver)
       return res.status(404).json({ message: "Receiver not found" });
 
-    // BLOCK CHECK: prevent messages both ways if either has blocked the other
-    const sender = await User.findById(senderId);
     if (
-      receiver.blocked.some((id) => id.equals(senderId)) ||
-      sender.blocked.some((id) => id.equals(receiverId))
+      receiver.blocked.some((id) => idMatches(id, senderId)) ||
+      sender.blocked.some((id) => idMatches(id, receiverId))
     ) {
       return res
         .status(403)
         .json({ message: "Messaging is blocked between these users." });
     }
 
-    // FRIEND CHECK: only friends can message
-    if (!receiver.friends.some((id) => id.equals(senderId))) {
+    if (!receiver.friends.some((id) => idMatches(id, senderId))) {
       return res
         .status(403)
         .json({ message: "You can only message your friends" });
@@ -56,17 +59,32 @@ export const sendMessage = async (req, res) => {
   }
 };
 
-// Get messages between two users
+// Get messages between two friends
 export const getMessages = async (req, res) => {
   const { friendId } = req.params;
   const userId = req.user._id;
 
+  if (!isValidId(friendId)) {
+    return res.status(400).json({ message: "Valid friend ID required." });
+  }
+
   try {
-    const friend = await User.findById(friendId);
+    const [friend, user] = await Promise.all([
+      User.findById(friendId),
+      User.findById(userId),
+    ]);
     if (!friend) return res.status(404).json({ message: "Friend not found" });
 
-    // Check if they are friends
-    if (!friend.friends.some((id) => id.equals(userId))) {
+    if (
+      friend.blocked.some((id) => idMatches(id, userId)) ||
+      user.blocked.some((id) => idMatches(id, friendId))
+    ) {
+      return res
+        .status(403)
+        .json({ message: "Messaging is blocked between these users." });
+    }
+
+    if (!friend.friends.some((id) => idMatches(id, userId))) {
       return res
         .status(403)
         .json({ message: "You are not friends with this user" });
