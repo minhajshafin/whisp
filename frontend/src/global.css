@@ -120,6 +120,13 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-body);
+    scroll-padding-top: calc(7.25rem + env(safe-area-inset-top, 0px));
+  }
+
+  @media (min-width: 768px) {
+    html {
+      scroll-padding-top: calc(4.75rem + env(safe-area-inset-top, 0px));
+    }
   }
 
   body {
