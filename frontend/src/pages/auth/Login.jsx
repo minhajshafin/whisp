@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import whispMascot from "@/assets/whisp-mascot.png";
+import whispMascot from "@/assets/whisp-mascot.svg";
 import { Mail, Eye, EyeOff, ArrowRight, ArrowLeft } from "lucide-react";
 
 const Login = () => {

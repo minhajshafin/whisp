@@ -12,7 +12,7 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import whispMascot from "@/assets/whisp-mascot.png";
+import whispMascot from "@/assets/whisp-mascot.svg";
 
 export default function ResetPassword() {
   const { token } = useParams();

@@ -5,7 +5,7 @@ import { useSocket } from "@/hooks/useSocket";
 import * as authAPI from "@/api/authAPI";
 import * as userAPI from "@/api/userAPI";
 import UserAvatar from "@/components/UserAvatar";
-import whispMascot from "@/assets/whisp-mascot.png";
+import whispMascot from "@/assets/whisp-mascot.svg";
 import { formatDistanceToNow } from "date-fns";
 import {
   Search,

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import whispMascot from "@/assets/whisp-mascot.png";
+import whispMascot from "@/assets/whisp-mascot.svg";
 
 export default function NotFound() {
   return (

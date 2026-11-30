@@ -28,7 +28,7 @@ import {
   StickerSpeechZap,
   StickerCircleSeal,
 } from "@/components/landing/LandingArtwork";
-import whispMascot from "@/assets/whisp-mascot.png";
+import whispMascot from "@/assets/whisp-mascot.svg";
 import ThemeLabSection from "@/components/landing/ThemeLabSection";
 import "./Landing.css";
 

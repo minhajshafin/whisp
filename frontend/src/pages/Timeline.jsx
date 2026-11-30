@@ -9,7 +9,7 @@ import WhisperComposer from "@/components/WhisperComposer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import whispMascot from "@/assets/whisp-mascot.png";
+import whispMascot from "@/assets/whisp-mascot.svg";
 import { RefreshCw, Loader2, Search, X, Clock, TrendingUp } from "lucide-react";
 
 const PAGE_LIMIT = 10;

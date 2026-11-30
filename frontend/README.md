@@ -138,7 +138,9 @@ Uses perceptually uniform `oklch()` colors and thick offset shadows across both 
 frontend/
 ├── public/
 │   ├── apple-touch-icon.png
-│   └── favicon.png
+│   ├── favicon.svg
+│   ├── og-image.png
+│   └── whisp-mascot.svg
 ├── src/
 │   ├── api/
 │   │   ├── authAPI.js
@@ -149,7 +151,7 @@ frontend/
 │   │   ├── userAPI.js
 │   │   └── whisperAPI.js
 │   ├── assets/
-│   │   └── whisp-mascot.png
+│   │   └── whisp-mascot.svg
 │   ├── components/
 │   │   ├── landing/
 │   │   │   ├── LandingArtwork.jsx
