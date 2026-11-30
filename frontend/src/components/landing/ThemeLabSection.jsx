@@ -15,7 +15,7 @@ export default function ThemeLabSection() {
   return (
     <div className={`theme-lab-card ${fallbackClass}`}>
       <div className="theme-lab-controls">
-        <div className="kicker-tag kicker-butter">04 · DAYLIGHT / MIDNIGHT</div>
+        <div className="kicker-tag kicker-butter">03 · DAYLIGHT / MIDNIGHT</div>
         <h2 className="sec-title theme-lab-heading">
           Two moods. Zero eyestrain.
         </h2>
