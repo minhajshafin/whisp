@@ -3,6 +3,7 @@ import PublicLayout from "@/layouts/PublicLayout";
 import MainLayout from "@/layouts/MainLayout";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import GuestOnlyRoute from "@/components/GuestOnlyRoute";
+import HomeRoute from "@/components/HomeRoute";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import VerifyEmail from "@/pages/auth/VerifyEmail";
@@ -17,6 +18,12 @@ import Settings from "@/pages/Settings";
 import NotFound from "@/pages/NotFound";
 
 const router = createBrowserRouter([
+  // Smart root route: Landing for guests, MainLayout + Timeline for authenticated users
+  {
+    path: "/",
+    element: <HomeRoute />,
+  },
+
   // Public routes (no navbar)
   {
     element: <PublicLayout />,
@@ -61,14 +68,6 @@ const router = createBrowserRouter([
   {
     element: <MainLayout />,
     children: [
-      {
-        path: "/",
-        element: (
-          <ProtectedRoute>
-            <Timeline />
-          </ProtectedRoute>
-        ),
-      },
       {
         path: "/timeline",
         element: (
