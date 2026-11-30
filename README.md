@@ -1,61 +1,62 @@
-# Whisp 🕊️
+# Whisp
 
-Whisp is a tiny, cozy microblog where short thoughts, memes, and hot takes float by—no drama, just vibes.
+Because what the internet really needed was another social app—except this one refuses to show you strangers, ragebait, or a 4-paragraph LinkedIn lesson about synergy.
+
+Whisp is a tiny, friend-only microblog and live chat room for the ~5 people you actually text back. No algorithm. No "For You" tab. Just short thoughts, dumb memes, and real-time DMs dressed up in Neo-Brutalist ink.
 
 <p align="center">
-	<img src="https://img.shields.io/badge/React-20232A?style=flat&logo=react&logoColor=61DAFB" alt="React" />
-	<img src="https://img.shields.io/badge/Vite-646CFF?style=flat&logo=vite&logoColor=white" alt="Vite" />
-	<img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=flat&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" />
-	<img src="https://img.shields.io/badge/React_Router-CA4245?style=flat&logo=react-router&logoColor=white" alt="React Router" />
-	<img src="https://img.shields.io/badge/shadcn%2Fui-000000?style=flat" alt="shadcn/ui" />
-	<img src="https://img.shields.io/badge/Node.js-339933?style=flat&logo=node.js&logoColor=white" alt="Node.js" />
-	<img src="https://img.shields.io/badge/Express-000000?style=flat&logo=express&logoColor=white" alt="Express" />
-	<img src="https://img.shields.io/badge/MongoDB-47A248?style=flat&logo=mongodb&logoColor=white" alt="MongoDB" />
-	<img src="https://img.shields.io/badge/JWT-000000?style=flat&logo=json-web-token&logoColor=white" alt="JWT" />
-	<img src="https://img.shields.io/badge/ESLint-4B32C3?style=flat&logo=eslint&logoColor=white" alt="ESLint" />
-
+  <img src="https://img.shields.io/badge/React_19-20232A?style=flat&logo=react&logoColor=61DAFB" alt="React 19" />
+  <img src="https://img.shields.io/badge/Vite_7-646CFF?style=flat&logo=vite&logoColor=white" alt="Vite 7" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS_4-38B2AC?style=flat&logo=tailwind-css&logoColor=white" alt="Tailwind CSS 4" />
+  <img src="https://img.shields.io/badge/GSAP-88CE02?style=flat&logo=greensock&logoColor=black" alt="GSAP" />
+  <img src="https://img.shields.io/badge/Express_5-000000?style=flat&logo=express&logoColor=white" alt="Express 5" />
+  <img src="https://img.shields.io/badge/MongoDB-47A248?style=flat&logo=mongodb&logoColor=white" alt="MongoDB" />
+  <img src="https://img.shields.io/badge/Socket.IO-010101?style=flat&logo=socket.io&logoColor=white" alt="Socket.IO" />
 </p>
 
-## Features
+## What It Actually Does
 
-- Post short, snappy updates ("whispers")
-- Explore your timeline and friends’ whispers
-- Minimal, fast, and comfy UI with dark mode
-- Likes, comments, and replies
-- JWT auth with protected routes
+- **Invite-only circle**: If you’re not friends, you don’t see their whispers. Shocking concept, we know.
+- **Zero engagement bait**: 280-character whispers, upvote/downvote points, and nested replies without an AI curator deciding your mood.
+- **Instant DMs & typing dots**: Real-time chat, read receipts, online indicators, and live notifications over Socket.IO.
+- **Two personalities**: Loud, candy-colored Neo-Brutalist daylight paper or cozy midnight dark mode.
 
-## Demo
+## How to Waste Time Here
 
-### 1. Posting a Whisp
+### 1. Drop a midnight hot take nobody asked for
 
 ![Posting Demo](https://media2.giphy.com/media/v1.Y2lkPTc5MGI3NjExcDZjNmYxd3JycXg3NnlseGlmZjQ1OWFodmFya2Vja3p4Z2podmkxYiZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/cFdHXXm5GhJsc/giphy.gif)
 
-### 2. Exploring Whispers
+### 2. Check if anyone is actually awake
 
 ![Exploring Demo](https://media4.giphy.com/media/v1.Y2lkPTc5MGI3NjExc2o5ZHd2OXgweG5tbDBzZXE0N2M4emdxZ3RiZmZwNWdzcXJvM3BxdyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/u2dI2h52gAzNS/giphy.gif)
 
-### 3. Cozy Animations / Theme
+### 3. Flip dark mode at 2 AM to save your retinas
 
 ![Theme Demo](https://media0.giphy.com/media/v1.Y2lkPTc5MGI3NjExYTB2eXlvOWJrYWF1c21lejlvMzFnczl5djQ5aGFiN3dkd29heDU3NyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/26ufdipQqU2lhNA4g/giphy.gif)
 
-## Quick start
+### 4. Actual proof this isn’t just three GIFs in a trench coat
 
-Backend
+![Whisp Feed Screenshot](feed.png)
 
-1. cd backend
-2. npm install
-3. cp .env.example .env # fill in MONGO_URI and JWT_SECRET
-4. npm run dev # http://localhost:5000
+## Quick Start
 
-Frontend
+```bash
+# 1. Start the backend (http://localhost:5000)
+cd backend
+npm install
+cp .env.example .env   # add MONGO_URI, JWT_SECRET, email config
+npm run dev
 
-1. cd frontend
-2. npm install
-3. npm run dev # http://localhost:5173
+# 2. Start the frontend (http://localhost:5173)
+cd ../frontend
+npm install
+npm run dev
+```
 
-Tip: If your API isn’t on localhost:5000, set VITE_API_BASE_URL in frontend `.env`.
+*(If your API doesn’t live on `localhost:5000`, set `VITE_API_BASE_URL` in `frontend/.env`.)*
 
-## Docs
+## The Serious Docs
 
-- Backend API and routes: `backend/README.md`
-- Frontend guides: `frontend/README.md`
+- **Frontend architecture, routes, design tokens & Vercel setup**: [`frontend/README.md`](./frontend/README.md)
+- **Backend API endpoints, Socket.IO events, security & Render setup**: [`backend/README.md`](./backend/README.md)

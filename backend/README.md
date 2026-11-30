@@ -1,824 +1,300 @@
 # Whisp Backend API
 
-A RESTful API backend for Whisp, a cozy microblogging platform built with Node.js, Express, and MongoDB.
+Node.js, Express 5, MongoDB, and Socket.IO backend powering Whisp’s friend-only microblogging feeds, authentication flows, notifications, and real-time direct messaging.
 
-## 🚀 Tech Stack
+---
 
-- **Runtime**: Node.js
-- **Framework**: Express.js 5
-- **Database**: MongoDB (Mongoose ODM)
-- **Authentication**: JWT (JSON Web Tokens)
-- **Security**: Helmet, CORS, Express Rate Limiter
-- **Password Hashing**: bcryptjs
+## Tech Stack
 
-## 📋 Features
+| Component | Package / Version |
+| --- | --- |
+| **Runtime** | Node.js ESM (`"type": "module"`) |
+| **HTTP Server** | Express 5.1 (`createApp()` in [app.js](./app.js)) |
+| **Database** | MongoDB + Mongoose 8.19 |
+| **Real-Time** | Socket.IO 4.8 ([services/socketService.js](./services/socketService.js)) |
+| **Auth & Crypto** | `jsonwebtoken`, `bcryptjs`, Node `crypto` |
+| **Email Delivery** | `nodemailer` (Gmail SMTP) + native `fetch` HTTPS providers (Resend, Brevo, Webhook relay) |
+| **Security** | `helmet`, `cors`, `express-rate-limit` |
+| **Testing** | Built-in Node test runner (`node --test`) |
 
-- User authentication (register, login, logout with token blacklisting)
-- Email verification (verify link + resend)
-- Password change that forces re-login on all devices
-- Post whispers (short updates, max 280 characters)
-- Like/dislike system with Reddit-style scoring (points = likes - dislikes)
-- Comments and nested replies
-- Friend system with blocking functionality
-- Personalized timeline feed
-- Pagination support for whispers and timeline
-- Rate limiting for API protection
-- Protected routes with JWT middleware
+---
 
-## 🛠️ Setup
+## Prerequisites
 
-### Prerequisites
+- **Node.js** v18+ (Node 20+ recommended for built-in `fetch` / `AbortSignal.timeout`)
+- **MongoDB** (Atlas cluster or local `mongod`)
 
-- Node.js (v16 or higher)
-- MongoDB Atlas account or local MongoDB instance
-- npm or yarn
+---
 
-### Installation
-
-1. **Navigate to backend directory:**
+## Setup & Environment Variables
 
 ```bash
 cd backend
-```
-
-2. **Install dependencies:**
-
-```bash
 npm install
-```
-
-3. **Configure environment variables:**
-
-```bash
 cp .env.example .env
-```
-
-Edit `.env` with your configuration:
-
-```env
-MONGO_URI=mongodb+srv://your_username:your_password@cluster0.xxxxx.mongodb.net/whisp
-PORT=5000
-JWT_SECRET=your_secret_key_here
-```
-
-4. **Start the server:**
-
-```bash
-# Production
-npm start
-
-# Development
 npm run dev
 ```
 
-The server will run on **http://localhost:5000** (or the PORT specified in `.env`).
+Server starts on `http://localhost:5000` by default (`process.env.PORT || 5000`).
 
-⚠️ **Important**: Make sure your API client (Postman, frontend) uses port **5000**, not 3000.
+### Environment Reference ([.env.example](./.env.example))
 
-## 📚 API Documentation
-
-### Base URL
-
-```
-http://localhost:5000/api
-```
-
-### Authentication
-
-All protected routes require an `Authorization` header:
-
-```
-Authorization: Bearer <your_jwt_token>
-```
-
----
-
-## 🔐 Auth Routes
-
-### Register
-
-```http
-POST /api/auth/register
-```
-
-**Body:**
-
-```json
-{
-  "username": "john_doe",
-  "email": "john@example.com",
-  "password": "securePassword123"
-}
-```
-
-**Response:**
-
-```json
-{
-  "_id": "user_id",
-  "username": "john_doe",
-  "email": "john@example.com",
-  "isEmailVerified": false,
-  "message": "Registration successful! Please check your email to verify your account.",
-  "token": "jwt_token_here"
-}
-```
-
-### Login
-
-```http
-POST /api/auth/login
-```
-
-**Body:**
-
-```json
-{
-  "email": "john@example.com",
-  "password": "securePassword123"
-}
-```
-
-**Response:**
-
-```json
-{
-  "_id": "user_id",
-  "username": "john_doe",
-  "email": "john@example.com",
-  "isEmailVerified": true,
-  "token": "jwt_token_here"
-}
-```
-
-If the email is not verified:
-
-```json
-{
-  "message": "Please verify your email before logging in. Check your inbox for the verification link.",
-  "requiresVerification": true
-}
-```
-
-### Logout
-
-```http
-POST /api/auth/logout
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Response:**
-
-```json
-{
-  "message": "Logged out successfully"
-}
-```
-
-### Verify Email
-
-```http
-GET /api/auth/verify-email/:token
-```
-
-**URL Parameters:**
-
-- `token` - Email verification token sent to user's email
-
-**Response (Success):**
-
-```json
-{
-  "message": "Email verified successfully! You can now log in.",
-  "verified": true
-}
-```
-
-**Response (Error):**
-
-```json
-{
-  "message": "Invalid or expired verification token. Please request a new verification email."
-}
-```
-
-### Resend Verification Email
-
-```http
-POST /api/auth/resend-verification
-```
-
-**Body:**
-
-```json
-{
-  "email": "user@example.com"
-}
-```
-
-**Response:**
-
-```json
-{
-  "message": "Verification email resent successfully. Please check your inbox."
-}
-```
+| Variable | Required | Description |
+| --- | --- | --- |
+| `MONGO_URI` | Yes | MongoDB connection string (e.g. `mongodb+srv://.../whisp`) |
+| `JWT_SECRET` | Yes | Secret used to sign and verify 30-day JWTs |
+| `PORT` | No | Listening port (defaults to `5000`; PaaS hosts like Render inject `PORT` automatically) |
+| `CLIENT_URL` | Yes | Frontend origin allowed by CORS, Socket.IO, and verification/reset email links (defaults to `http://localhost:5173`; trailing slashes are stripped automatically) |
+| `NODE_ENV` | No | `development`, `production`, or `test` (prints fallback verification/reset links in console during `development`) |
+| `EMAIL_USER` | SMTP / Brevo | Gmail address or Brevo sender address |
+| `EMAIL_PASS` | SMTP only | Gmail 16-char App Password (used with `nodemailer` when no HTTPS provider is set) |
+| `RESEND_API_KEY` | Optional | Enables HTTPS delivery via `https://api.resend.com/emails` (takes 1st priority) |
+| `BREVO_API_KEY` | Optional | Enables HTTPS delivery via `https://api.brevo.com/v3/smtp/email` (takes 2nd priority; requires `EMAIL_FROM` or `EMAIL_USER`) |
+| `EMAIL_WEBHOOK_URL` | Optional | Enables HTTPS delivery via JSON POST webhook—e.g. Google Apps Script relay (takes 3rd priority) |
+| `EMAIL_WEBHOOK_SECRET` | Optional | Shared secret included in webhook POST payload (`{ to, subject, html, secret }`) |
+| `EMAIL_FROM` | Optional | Explicit sender address for Resend/Brevo |
 
 ---
 
-## 👤 User Routes
-
-### Get User Profile
-
-```http
-GET /api/users/:id
-```
-
-**Response:**
-
-```json
-{
-  "_id": "user_id",
-  "username": "john_doe",
-  "bio": "",
-  "avatar": "",
-  "friendCount": 0,
-  "whisperCount": 0,
-  "mutualFriendsWithRequester": 0,
-  "createdAt": "2025-10-28T12:00:00.000Z",
-  "relationship": {
-    "isSelf": false,
-    "isFriend": false,
-    "hasSentRequest": false,
-    "hasIncomingRequest": false,
-    "isBlocked": false
-  }
-}
-```
-
-### Update User Profile
-
-```http
-PUT /api/users/me
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Body:**
-
-```json
-{
-  "username": "new_username",
-  "bio": "updated bio",
-  "avatar": "https://..."
-}
-```
-
-### Change Password
-
-```http
-PUT /api/users/me/password
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Body:**
-
-```json
-{
-  "currentPassword": "oldPass123",
-  "newPassword": "newPass456"
-}
-```
-
-**Response:**
-
-```json
-{ "message": "Password changed successfully", "requireReauth": true }
-```
-
-After success, all existing tokens are invalidated and the client should log in again.
-
-### Delete Account
-
-```http
-DELETE /api/users/me
-```
-
-Deletes the user, removes friendships/requests/blocks referencing the user, and deletes the user's whispers and messages.
-
-### Search User by Username
-
-```http
-GET /api/users/search/:username
-```
-
-**Response:**
-
-```json
-{ "_id": "user_id", "username": "John_Doe" }
-```
-
-### Block / Unblock Users
-
-```http
-POST /api/users/block/:userId
-POST /api/users/unblock/:userId
-GET  /api/users/blocked
-```
-
----
-
-## 💬 Whisper Routes
-
-### Get All Whispers (Public)
-
-```http
-GET /api/whispers
-```
-
-**Optional Query Params:**
-
-- `page`: Page number (default: 1)
-- `limit`: Items per page (default: 10, max: 50)
-
-**Response (without pagination):**
-
-```json
-[
-  {
-    "_id": "whisper_id",
-    "user": { "_id": "user_id", "username": "john_doe" },
-    "content": "Hello World!",
-    "likes": [],
-    "dislikes": [],
-    "comments": [],
-    "createdAt": "2025-10-28T12:00:00.000Z",
-    "points": 0
-  }
-]
-```
-
-**Response (with pagination):**
-
-```json
-{
-  "data": [...],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "totalDocs": 50,
-    "totalPages": 5,
-    "hasPrev": false,
-    "hasNext": true
-  }
-}
-```
-
-### Get Timeline (Protected)
-
-```http
-GET /api/whispers/timeline
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Optional Query Params:** Same as Get All Whispers
-
-Returns whispers from user and their friends, with enriched data including:
-
-- `likeCount`, `dislikeCount`, `points` for whispers, comments, and replies
-- Comments and replies sorted by newest first
-
-### Create Whisper
-
-```http
-POST /api/whispers
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Body:**
-
-```json
-{
-  "content": "This is my whisper! 🌿"
-}
-```
-
-### Like a Whisper
-
-```http
-POST /api/whispers/:id/like
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Response:**
-
-```json
-{
-  "message": "Liked",
-  "likeCount": 3,
-  "dislikeCount": 1,
-  "points": 2
-}
-```
-
-### Dislike a Whisper
-
-```http
-POST /api/whispers/:id/dislike
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Response:**
-
-```json
-{
-  "message": "Disliked",
-  "likeCount": 2,
-  "dislikeCount": 2,
-  "points": 0
-}
-```
-
----
-
-## 💬 Comment Routes
-
-### Add Comment
-
-```http
-POST /api/whispers/:id/comment
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Body:**
-
-```json
-{
-  "text": "Great whisper!"
-}
-```
-
-### Like a Comment
-
-```http
-POST /api/whispers/:id/comment/:commentId/like
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Response:**
-
-```json
-{
-  "message": "Liked",
-  "comment": { ... },
-  "likeCount": 5,
-  "dislikeCount": 0,
-  "points": 5
-}
-```
-
-### Dislike a Comment
-
-```http
-POST /api/whispers/:id/comment/:commentId/dislike
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-### Edit Comment
-
-```http
-PUT /api/whispers/:id/comment/:commentId
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Body:**
-
-```json
-{
-  "text": "Updated comment text"
-}
-```
-
-### Delete Comment
-
-```http
-DELETE /api/whispers/:id/comment/:commentId
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
----
-
-## 💭 Reply Routes
-
-### Add Reply to Comment
-
-```http
-POST /api/whispers/:id/comment/:commentId/reply
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Body:**
-
-```json
-{
-  "text": "Reply text here"
-}
-```
-
-### Like a Reply
-
-```http
-POST /api/whispers/:id/comment/:commentId/reply/:replyId/like
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Response:**
-
-```json
-{
-  "message": "Liked",
-  "reply": { ... },
-  "likeCount": 2,
-  "dislikeCount": 0,
-  "points": 2
-}
-```
-
-### Dislike a Reply
-
-```http
-POST /api/whispers/:id/comment/:commentId/reply/:replyId/dislike
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-### Edit Reply
-
-```http
-PUT /api/whispers/:id/comment/:commentId/reply/:replyId
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Body:**
-
-```json
-{
-  "text": "Updated reply text"
-}
-```
-
-### Delete Reply
-
-```http
-DELETE /api/whispers/:id/comment/:commentId/reply/:replyId
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
----
-
-## 👥 Friend Routes
-
-### Endpoints
-
-All require `Authorization: Bearer <token>`.
-
-- Send request: `POST /api/friends/request` — Body `{ "receiverId": "<userId>" }`
-- Accept request: `POST /api/friends/accept` — Body `{ "senderId": "<userId>" }`
-- Reject request: `POST /api/friends/reject` — Body `{ "senderId": "<userId>" }`
-- Cancel sent request: `POST /api/friends/cancel` — Body `{ "receiverId": "<userId>" }`
-- List friends: `GET /api/friends/friends`
-- Incoming requests: `GET /api/friends/requests`
-- Outgoing (sent) requests: `GET /api/friends/outgoing`
-- Mutual friends with someone: `GET /api/friends/mutual/:friendId`
-- Remove friend: `DELETE /api/friends/:friendId`
-
----
-
-## 💌 Message Routes
-
-### Send Message
-
-```http
-POST /api/messages
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Body:**
-
-```json
-{
-  "receiverId": "recipient_user_id",
-  "content": "Hello!"
-}
-```
-
-### Get Conversation
-
-```http
-GET /api/messages/:userId
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-Returns all messages between the authenticated user and the specified user.
-
----
-
-## 🔒 Security Features
-
-### Rate Limiting
-
-**Global API Limiter:**
-
-- 100 requests per 15 minutes per IP
-
-**Auth Endpoints Limiter:**
-
-- 10 requests per 15 minutes per IP
-- Applies to `/api/auth/login` and `/api/auth/register`
-
-### Token Blacklisting
-
-When a user logs out, their JWT token is added to a blacklist that automatically expires based on the token's expiration time.
-
-### Protected Routes
-
-All routes requiring authentication check:
-
-1. Valid JWT token
-2. Token not blacklisted
-3. User exists in database
-
-### Password Change Forces Re-Authentication
-
-When a user changes their password:
-
-- `passwordChangedAt` is recorded on the user.
-- The auth middleware rejects any JWT where `iat < passwordChangedAt`.
-- The currently used token is added to a blacklist, invalidating it immediately.
-
----
-
-## 📊 Data Models
-
-### User
-
-- `username` (unique, required)
-- `email` (unique, required)
-- `password` (hashed)
-- `avatar` (optional)
-- `friends` (array of user IDs)
-- `blocked` (array of user IDs)
-- `bio` (optional)
-- `isEmailVerified` (boolean)
-- `emailVerificationToken` (string)
-- `emailVerificationExpires` (date)
-- `passwordChangedAt` (date)
-
-### Whisper
-
-- `user` (ref to User)
-- `content` (max 280 chars)
-- `likes` (array of user IDs)
-- `dislikes` (array of user IDs)
-- `comments` (embedded array)
-- `createdAt` (timestamp)
-- `points` (virtual: likes - dislikes)
-
-### Comment (embedded in Whisper)
-
-- `user` (ref to User)
-- `text` (required)
-- `likes` (array of user IDs)
-- `dislikes` (array of user IDs)
-- `replies` (embedded array)
-- `createdAt` (timestamp)
-
-### Reply (embedded in Comment)
-
-- `user` (ref to User)
-- `text` (required)
-- `likes` (array of user IDs)
-- `dislikes` (array of user IDs)
-- `createdAt` (timestamp)
-
----
-
-## 🐛 Common Issues
-
-### Port Conflict
-
-If you see `EADDRINUSE`, another process is using port 5000:
+## Scripts
 
 ```bash
-# Find and kill the process
-lsof -ti:5000 | xargs kill -9
+npm start      # Run production server (node server.js)
+npm run dev    # Run watch mode in development (NODE_ENV=development node --watch server.js)
+npm test       # Run automated test suite (tests/*.test.js)
+npm run smoke  # Run live integration smoke test against a running server + DB (scripts/liveSmoke.js)
 ```
-
-### MongoDB Connection Error
-
-- Verify your `MONGO_URI` in `.env`
-- Check network access in MongoDB Atlas
-- Ensure your IP is whitelisted
-
-### Token Errors
-
-- Make sure you're sending the token in the format: `Bearer <token>`
-- Check that the token hasn't expired (default: 30 days)
-- After logout, the token is blacklisted and cannot be reused
-
-### 401 After Changing Password
-
-Expected: password change invalidates existing tokens. Log in again to get a new token.
 
 ---
 
-## 🧪 Testing with Postman
+## REST API Reference
 
-1. **Register/Login** to get a JWT token
-2. **Copy the token** from the response
-3. **Set Authorization header** in subsequent requests:
-   - Type: Bearer Token
-   - Token: `<paste_your_token>`
-4. Test protected endpoints
+Base URL: `/api` (plus `GET /` → `"Welcome to Whisp API!"`).
 
-### Example Workflow:
+All protected endpoints require:
+```http
+Authorization: Bearer <jwt_token>
+```
 
-1. POST `/api/auth/register` → Get token
-2. POST `/api/whispers` → Create a whisper
-3. POST `/api/whispers/:id/like` → Like your whisper
-4. GET `/api/whispers/timeline` → See your feed
-5. PUT `/api/users/me/password` → Change password (observe 401 on old tokens)
-6. POST `/api/auth/logout` → Invalidate token
+### Health
+
+| Method | Endpoint | Auth | Response |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public (before rate limiter) | `200 { "status": "ok" }` |
+
+### Auth (`/api/auth`)
+
+> Strict rate limit: **15 requests / 15 minutes** per IP applies to `login`, `register`, `resend-verification`, `forgot-password`, and `reset-password`.
+
+| Method | Endpoint | Auth | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/register` | Public | Validates username (3–32), email, password (6–64); sends verification email; returns `201` **without a JWT** until verified |
+| `POST` | `/api/auth/login` | Public | Requires verified email (`403 { requiresVerification: true }` if unverified); returns user + 30d JWT |
+| `POST` | `/api/auth/logout` | Protected | Adds current JWT to `TokenBlacklist` until its `exp` |
+| `GET` | `/api/auth/verify-email/:token` | Public | Verifies token (24h expiry) and marks `isEmailVerified: true` |
+| `POST` | `/api/auth/resend-verification` | Public | Regenerates verification token and resends email |
+| `POST` | `/api/auth/forgot-password` | Public | Always returns generic `200` message; stores SHA-256 hashed 1h reset token and emails raw token |
+| `POST` | `/api/auth/reset-password/:token` | Public | Validates new password (6–64) and token; updates password (`passwordChangedAt` invalidates older JWTs) |
+
+*(Legacy `/api/users/login` and `/api/users/register` routes are disabled.)*
+
+### Users (`/api/users`)
+
+All routes below require authentication:
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/users/search?q=<query>` | Search non-blocked users by partial username |
+| `GET` | `/api/users/search/:username` | Exact/lookup search by username |
+| `GET` | `/api/users/:id` | Profile metadata, counts (`friendCount`, `whisperCount`, `mutualFriendsWithRequester`), and `relationship` flags |
+| `PUT` | `/api/users/me` | Update `username`, `bio`, and `avatar` URL (allows clearing `bio` and `avatar` to `""`) |
+| `PUT` | `/api/users/me/password` | Change password, blacklist current token, disconnect active sockets, return `{ requireReauth: true }` |
+| `DELETE` | `/api/users/me` | Delete account and cascade-clean friendships, requests, blocks, whispers, and messages |
+| `POST` | `/api/users/block/:userId` | Block user and sever friendship/pending requests |
+| `POST` | `/api/users/unblock/:userId` | Unblock user |
+| `GET` | `/api/users/blocked` | List currently blocked users |
+
+### Whispers (`/api/whispers`)
+
+All whisper endpoints require authentication and enforce **strict friend-only visibility** plus bidirectional block filtering:
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/whispers` | Accessible whispers for current user (`page`, `limit` up to 50) |
+| `GET` | `/api/whispers/timeline` | Self + accepted friends’ whispers; supports `?page=1&limit=10&q=<keyword>` |
+| `GET` | `/api/whispers/user/:userId` | Whispers authored by `userId` (`403` if viewer is not friends with non-blocked owner) |
+| `POST` | `/api/whispers` | Create whisper (`content`, max 280 chars) |
+| `GET` | `/api/whispers/:id` | Single whisper with populated author, comments, and replies |
+| `PUT` | `/api/whispers/:id` | Edit whisper (owner only) |
+| `DELETE` | `/api/whispers/:id` | Delete whisper (owner only) |
+| `POST` | `/api/whispers/:id/like` | Toggle like (emits `whisper_like` notification if not self) |
+| `POST` | `/api/whispers/:id/dislike` | Toggle dislike |
+| `POST` | `/api/whispers/:id/comment` | Add comment (`text`, max 500 chars) |
+| `PUT` | `/api/whispers/:id/comment/:commentId` | Edit comment (owner only) |
+| `DELETE` | `/api/whispers/:id/comment/:commentId` | Delete comment (comment owner or whisper owner) |
+| `POST` | `/api/whispers/:id/comment/:commentId/like` | Toggle like on comment |
+| `POST` | `/api/whispers/:id/comment/:commentId/dislike` | Toggle dislike on comment |
+| `POST` | `/api/whispers/:id/comment/:commentId/reply` | Reply to comment (`text`, max 500 chars) |
+| `PUT` | `/api/whispers/:id/comment/:commentId/reply/:replyId` | Edit reply (owner only) |
+| `DELETE` | `/api/whispers/:id/comment/:commentId/reply/:replyId` | Delete reply |
+| `POST` | `/api/whispers/:id/comment/:commentId/reply/:replyId/like` | Toggle like on reply |
+| `POST` | `/api/whispers/:id/comment/:commentId/reply/:replyId/dislike` | Toggle dislike on reply |
+
+### Friends (`/api/friends`)
+
+All routes require authentication (`GET /api/friends/friends` strips private fields like `email` and `blocked`):
+
+| Method | Endpoint | Payload / Params | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/api/friends/request` | `{ receiverId }` | Send friend request (creates `friend_request` notification) |
+| `POST` | `/api/friends/accept` | `{ senderId }` | Accept request (creates `friend_accepted` notification) |
+| `POST` | `/api/friends/reject` | `{ senderId }` | Reject incoming request |
+| `POST` | `/api/friends/cancel` | `{ receiverId }` | Cancel outgoing request |
+| `GET` | `/api/friends/friends` | — | List accepted friends |
+| `GET` | `/api/friends/requests` | — | List incoming friend requests |
+| `GET` | `/api/friends/outgoing` | — | List outgoing friend requests |
+| `GET` | `/api/friends/mutual/:friendId` | — | Mutual friends between current user and `friendId` |
+| `DELETE` | `/api/friends/:friendId` | — | Remove friend |
+
+### Messages (`/api/messages`)
+
+All routes require authentication (messaging is restricted to accepted, non-blocked friends):
+
+| Method | Endpoint | Payload / Params | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/messages/unread` | — | Unread counts (`{ total, byFriend }`) |
+| `GET` | `/api/messages/conversations` | — | Friend conversation summary list with last message & unread badge counts |
+| `GET` | `/api/messages/:friendId` | — | Fetch conversation messages with `friendId` |
+| `POST` | `/api/messages` | `{ receiverId, content }` | Send DM and emit `message:new` to both users via Socket.IO |
+| `PUT` | `/api/messages/:friendId/read` | — | Mark incoming messages from `friendId` as read and emit `message:read` + `conversation:read` |
+
+### Notifications (`/api/notifications`)
+
+| Method | Endpoint | Query / Params | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/notifications` | `?limit=25` | Return `{ notifications, unreadCount }` |
+| `PUT` | `/api/notifications/read-all` | — | Mark all notifications read |
+| `PUT` | `/api/notifications/:id/read` | — | Mark a single notification read |
+| `DELETE` | `/api/notifications` | — | Clear all notifications for current user |
 
 ---
 
-## 📁 Project Structure
+## Real-Time Protocol (`Socket.IO`)
 
-```
+Initialized in [server.js](./server.js) and configured in [services/socketService.js](./services/socketService.js):
+
+- **Handshake Auth**: Clients pass `auth: { token }` (or `Authorization: Bearer <token>`). Rejects missing, expired, blacklisted, or pre-`passwordChangedAt` tokens.
+- **Rooms**: Each authenticated socket joins `user:<userId>`.
+
+### Events
+
+| Direction | Event | Payload | Behavior |
+| --- | --- | --- | --- |
+| Client → Server | `typing:start` | `{ receiverId }` | Relays `typing:update` (`{ senderId, isTyping: true }`) only if friends & unblocked |
+| Client → Server | `typing:stop` | `{ receiverId }` | Relays `typing:update` (`{ senderId, isTyping: false }`) |
+| Server → Client | `presence:online` | `string[]` (friend IDs) | Sent immediately after connection with currently online friends |
+| Server → Client | `presence:update` | `{ userId, online }` | Broadcast to friends when a user connects first socket or disconnects last socket |
+| Server → Client | `typing:update` | `{ senderId, isTyping }` | Forwarded typing state from a friend |
+| Server → Client | `message:new` | `Message` doc | Emitted to both sender and receiver on DM creation |
+| Server → Client | `message:read` | `{ readerId, readAt }` | Emitted to sender when receiver marks messages read |
+| Server → Client | `conversation:read` | `{ friendId }` | Emitted across reader’s tabs to sync unread counts |
+| Server → Client | `notification:new` | `Notification` doc | Emitted to recipient on likes, comments, replies, and friend actions |
+
+---
+
+## Security Features
+
+- **Rate Limiting** ([app.js](./app.js)):
+  - Global `/api` limiter: **200 requests / 15 minutes** per IP (`trust proxy: 1` enabled for Render/reverse proxies).
+  - Auth endpoints (`/login`, `/register`, `/resend-verification`, `/forgot-password`, `/reset-password`): **15 requests / 15 minutes** per IP.
+- **JWT + Blacklist + Password Rotation**:
+  - [authMiddleware.js](./middleware/authMiddleware.js) verifies JWT signature, checks `TokenBlacklist`, verifies user existence, and rejects tokens with `iat < passwordChangedAt`.
+- **Safe Email Auth & Error Handling**:
+  - Malformed JSON returns `400 { message: "Invalid JSON payload" }`.
+  - HTML values inside emails are escaped (`escapeHtml`).
+
+---
+
+## Data Models
+
+| Model | File | Key Fields |
+| --- | --- | --- |
+| `User` | [models/userModel.js](./models/userModel.js) | `username`, `email`, `password`, `bio`, `avatar`, `friends[]`, `friendRequests[]`, `blocked[]`, `isEmailVerified`, `emailVerificationToken`, `emailVerificationExpires`, `passwordResetToken`, `passwordResetExpires`, `passwordChangedAt` |
+| `Whisper` | [models/whisperModel.js](./models/whisperModel.js) | `user`, `content` (max 280), `likes[]`, `dislikes[]`, `comments[]` (max 500, nested `replies[]`), `editedAt`, virtual `points`, indexes on `createdAt` & `(user, createdAt)` |
+| `Message` | [models/messageModel.js](./models/messageModel.js) | `sender`, `receiver`, `content` (max 1000), `readAt`, `createdAt` |
+| `Notification` | [models/notificationModel.js](./models/notificationModel.js) | `recipient`, `actor`, `type` (`friend_request`, `friend_accepted`, `whisper_like`, `comment`, `reply`, `comment_like`, `reply_like`), `whisper`, `message`, `read` |
+| `TokenBlacklist` | [models/tokenBlacklistModel.js](./models/tokenBlacklistModel.js) | `token`, `expiresAt` (TTL index) |
+
+---
+
+## Project Structure
+
+```text
 backend/
 ├── config/
-│   └── db.js              # MongoDB connection
+│   └── db.js
 ├── controllers/
-│   ├── authController.js   # Auth logic
-│   ├── friendController.js # Friend management
-│   ├── messageController.js# Messaging
-│   ├── userController.js   # User profiles
-│   └── whisperController.js# Whisper CRUD + interactions
+│   ├── authController.js
+│   ├── friendController.js
+│   ├── messageController.js
+│   ├── notificationController.js
+│   ├── userController.js
+│   └── whisperController.js
 ├── middleware/
-│   └── authMiddleware.js   # JWT verification
+│   └── authMiddleware.js
 ├── models/
-│   ├── messageModel.js     # Message schema
-│   ├── tokenBlacklistModel.js # Blacklisted tokens
-│   ├── userModel.js        # User schema
-│   └── whisperModel.js     # Whisper schema
+│   ├── messageModel.js
+│   ├── notificationModel.js
+│   ├── tokenBlacklistModel.js
+│   ├── userModel.js
+│   └── whisperModel.js
 ├── routes/
 │   ├── authRoutes.js
 │   ├── friendRoutes.js
 │   ├── messageRoutes.js
+│   ├── notificationRoutes.js
 │   ├── userRoutes.js
 │   └── whisperRoutes.js
-├── .env                    # Environment variables (gitignored)
-├── .env.example            # Template for .env
+├── scripts/
+│   └── liveSmoke.js
+├── services/
+│   ├── emailService.js
+│   ├── notificationService.js
+│   └── socketService.js
+├── tests/
+│   ├── api.test.js
+│   └── emailService.test.js
+├── .env.example
+├── app.js
 ├── package.json
-└── server.js               # Entry point
+└── server.js
 ```
 
 ---
 
-## 🚧 Future Enhancements
+## Testing
 
-- [ ] Real-time messaging with Socket.io
-- [ ] Image/media upload support
-- [ ] Hashtag and mention system
-- [ ] Trending whispers algorithm
-- [ ] Password reset flow
-- [ ] Two-factor authentication (2FA)
-- [ ] User profile avatars with cloud storage
-- [ ] Separate Comment collection for better scalability
+Run the automated test suite (`16` tests across [tests/api.test.js](./tests/api.test.js) and [tests/emailService.test.js](./tests/emailService.test.js)):
 
----
+```bash
+npm test
+```
 
-## 🤝 Contributing
+Run end-to-end smoke checks against a live server + database:
 
-Pull requests are welcome! For major changes, please open an issue first to discuss what you would like to change.
+```bash
+npm run smoke
+```
 
 ---
 
-_Made with ☕ and 🌿_
+## Deployment (Render)
+
+1. Create a **Web Service** on Render pointing to your repo with:
+   - **Root Directory**: `backend`
+   - **Build Command**: `npm install`
+   - **Start Command**: `npm start`
+   - **Health Check Path**: `/api/health`
+2. Add environment variables (`MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`, `NODE_ENV=production`).
+3. **Email on Render Free Tier**: Render blocks outbound SMTP ports (`25`, `465`, `587`), so configure one of the HTTPS transports (`EMAIL_WEBHOOK_URL` + `EMAIL_WEBHOOK_SECRET`, `RESEND_API_KEY`, or `BREVO_API_KEY`) rather than `EMAIL_PASS`.
+4. **Staying Warm**: Render free services sleep after 15 minutes of inactivity. Ping `GET /api/health` every 10 minutes via a free monitor (e.g., cron-job.org / UptimeRobot) during demos—`/api/health` runs before `apiLimiter` and does not query MongoDB.
