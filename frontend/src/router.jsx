@@ -1,21 +1,28 @@
+import { Suspense, lazy } from "react";
 import { createBrowserRouter } from "react-router-dom";
 import PublicLayout from "@/layouts/PublicLayout";
 import MainLayout from "@/layouts/MainLayout";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import GuestOnlyRoute from "@/components/GuestOnlyRoute";
 import HomeRoute from "@/components/HomeRoute";
-import Login from "@/pages/auth/Login";
-import Register from "@/pages/auth/Register";
-import VerifyEmail from "@/pages/auth/VerifyEmail";
-import ForgotPassword from "@/pages/auth/ForgotPassword";
-import ResetPassword from "@/pages/auth/ResetPassword";
-import Timeline from "@/pages/Timeline";
-import WhisperDetail from "@/pages/WhisperDetail";
-import Profile from "@/pages/Profile";
-import Friends from "@/pages/Friends";
-import Messages from "@/pages/Messages";
-import Settings from "@/pages/Settings";
-import NotFound from "@/pages/NotFound";
+import PageLoader from "@/components/PageLoader";
+
+const Login = lazy(() => import("@/pages/auth/Login"));
+const Register = lazy(() => import("@/pages/auth/Register"));
+const VerifyEmail = lazy(() => import("@/pages/auth/VerifyEmail"));
+const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
+const ResetPassword = lazy(() => import("@/pages/auth/ResetPassword"));
+const Timeline = lazy(() => import("@/pages/Timeline"));
+const WhisperDetail = lazy(() => import("@/pages/WhisperDetail"));
+const Profile = lazy(() => import("@/pages/Profile"));
+const Friends = lazy(() => import("@/pages/Friends"));
+const Messages = lazy(() => import("@/pages/Messages"));
+const Settings = lazy(() => import("@/pages/Settings"));
+const NotFound = lazy(() => import("@/pages/NotFound"));
+
+const lazyEl = (element) => (
+  <Suspense fallback={<PageLoader />}>{element}</Suspense>
+);
 
 const router = createBrowserRouter([
   // Smart root route: Landing for guests, MainLayout + Timeline for authenticated users
@@ -30,36 +37,20 @@ const router = createBrowserRouter([
     children: [
       {
         path: "/login",
-        element: (
-          <GuestOnlyRoute>
-            <Login />
-          </GuestOnlyRoute>
-        ),
+        element: <GuestOnlyRoute>{lazyEl(<Login />)}</GuestOnlyRoute>,
       },
       {
         path: "/register",
-        element: (
-          <GuestOnlyRoute>
-            <Register />
-          </GuestOnlyRoute>
-        ),
+        element: <GuestOnlyRoute>{lazyEl(<Register />)}</GuestOnlyRoute>,
       },
-      { path: "/verify-email/:token", element: <VerifyEmail /> },
+      { path: "/verify-email/:token", element: lazyEl(<VerifyEmail />) },
       {
         path: "/forgot-password",
-        element: (
-          <GuestOnlyRoute>
-            <ForgotPassword />
-          </GuestOnlyRoute>
-        ),
+        element: <GuestOnlyRoute>{lazyEl(<ForgotPassword />)}</GuestOnlyRoute>,
       },
       {
         path: "/reset-password/:token",
-        element: (
-          <GuestOnlyRoute>
-            <ResetPassword />
-          </GuestOnlyRoute>
-        ),
+        element: <GuestOnlyRoute>{lazyEl(<ResetPassword />)}</GuestOnlyRoute>,
       },
     ],
   },
@@ -70,59 +61,31 @@ const router = createBrowserRouter([
     children: [
       {
         path: "/timeline",
-        element: (
-          <ProtectedRoute>
-            <Timeline />
-          </ProtectedRoute>
-        ),
+        element: <ProtectedRoute>{lazyEl(<Timeline />)}</ProtectedRoute>,
       },
       {
         path: "/whispers/:id",
-        element: (
-          <ProtectedRoute>
-            <WhisperDetail />
-          </ProtectedRoute>
-        ),
+        element: <ProtectedRoute>{lazyEl(<WhisperDetail />)}</ProtectedRoute>,
       },
       {
         path: "/profile/:id",
-        element: (
-          <ProtectedRoute>
-            <Profile />
-          </ProtectedRoute>
-        ),
+        element: <ProtectedRoute>{lazyEl(<Profile />)}</ProtectedRoute>,
       },
       {
         path: "/friends/:friendId?",
-        element: (
-          <ProtectedRoute>
-            <Friends />
-          </ProtectedRoute>
-        ),
+        element: <ProtectedRoute>{lazyEl(<Friends />)}</ProtectedRoute>,
       },
       {
         path: "/messages/:friendId?",
-        element: (
-          <ProtectedRoute>
-            <Messages />
-          </ProtectedRoute>
-        ),
+        element: <ProtectedRoute>{lazyEl(<Messages />)}</ProtectedRoute>,
       },
       {
         path: "/settings",
-        element: (
-          <ProtectedRoute>
-            <Settings />
-          </ProtectedRoute>
-        ),
+        element: <ProtectedRoute>{lazyEl(<Settings />)}</ProtectedRoute>,
       },
       {
         path: "*",
-        element: (
-          <ProtectedRoute>
-            <NotFound />
-          </ProtectedRoute>
-        ),
+        element: <ProtectedRoute>{lazyEl(<NotFound />)}</ProtectedRoute>,
       },
     ],
   },

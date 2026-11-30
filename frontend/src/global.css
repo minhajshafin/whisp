@@ -58,19 +58,6 @@
   --border: var(--nb-ink);
   --input: var(--nb-surface);
   --ring: var(--nb-ink);
-  --chart-1: var(--nb-coral);
-  --chart-2: var(--nb-mint);
-  --chart-3: var(--nb-sky);
-  --chart-4: var(--nb-butter);
-  --chart-5: var(--nb-lavender);
-  --sidebar: var(--nb-paper);
-  --sidebar-foreground: var(--nb-ink);
-  --sidebar-primary: var(--nb-mint);
-  --sidebar-primary-foreground: var(--nb-ink);
-  --sidebar-accent: var(--nb-butter);
-  --sidebar-accent-foreground: var(--nb-ink);
-  --sidebar-border: var(--nb-ink);
-  --sidebar-ring: var(--nb-ink);
 }
 
 .dark {
@@ -97,14 +84,6 @@
   --border: oklch(0.89 0.03 88);
   --input: oklch(0.24 0.032 282);
   --ring: var(--nb-butter);
-  --sidebar: oklch(0.21 0.032 282);
-  --sidebar-foreground: oklch(0.97 0.012 88);
-  --sidebar-primary: var(--nb-mint);
-  --sidebar-primary-foreground: var(--nb-ink);
-  --sidebar-accent: var(--nb-butter);
-  --sidebar-accent-foreground: var(--nb-ink);
-  --sidebar-border: oklch(0.89 0.03 88);
-  --sidebar-ring: var(--nb-butter);
 }
 
 @theme inline {
@@ -130,19 +109,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
 }
 
 @layer base {

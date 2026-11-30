@@ -59,7 +59,3 @@ Tip: If your API isn’t on localhost:5000, set VITE_API_BASE_URL in frontend `.
 
 - Backend API and routes: `backend/README.md`
 - Frontend guides: `frontend/README.md`
-
----
-
-Made with ☕

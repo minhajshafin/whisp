@@ -3,44 +3,6 @@
  * All graphics are decorative and hidden from assistive technology.
  */
 
-export function WhispLogoMark({ className = "" }) {
-  return (
-    <svg
-      className={className}
-      width="36"
-      height="36"
-      viewBox="0 0 36 36"
-      fill="none"
-      aria-hidden="true"
-    >
-      <rect
-        x="4"
-        y="6"
-        width="28"
-        height="22"
-        rx="7"
-        fill="var(--butter)"
-        stroke="var(--ink)"
-        strokeWidth="3"
-      />
-      <path
-        d="M11 28L7 33L17 28"
-        fill="var(--butter)"
-        stroke="var(--ink)"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M10 17L26 11L20 23L16.5 18.5L10 17Z"
-        fill="var(--coral)"
-        stroke="var(--ink)"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 export function StickerStarburst({
   className = "",
   label = "NO",

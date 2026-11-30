@@ -131,7 +131,6 @@ export default function Landing() {
   const heroStageRef = useRef(null);
   const stackDeckRef = useRef(null);
   const hasMountedStackRef = useRef(false);
-  const stackDealtRef = useRef(false);
 
   // Lenis smooth scroll + GSAP ScrollTrigger sync (respecting prefers-reduced-motion)
   useEffect(() => {
@@ -477,9 +476,6 @@ export default function Landing() {
               trigger: ".room-final",
               start: "top 78%",
               once: true,
-              onEnter: () => {
-                stackDealtRef.current = true;
-              },
             },
           });
 

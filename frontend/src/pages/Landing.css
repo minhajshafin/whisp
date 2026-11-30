@@ -3,26 +3,19 @@
    ========================================================================== */
 
 .whisp-landing {
-  /* Perceptually uniform oklch palette — no pure #000 or #fff */
-  --ink: oklch(0.16 0.03 282);
+  /* Daylight palette & font tokens aliased from global.css so Landing stays bright in all modes */
+  --ink: var(--nb-ink);
   --ink-surface: oklch(0.23 0.035 282);
-  --ink-soft: oklch(0.32 0.03 282);
-  --cream: oklch(0.978 0.014 88);
-  --card-white: oklch(0.992 0.007 88);
-  --paper: oklch(0.945 0.02 84);
-
-  /* Electric Neo-Brutalist Pop Colors — all >= 5:1 contrast with --ink */
-  --butter: oklch(0.9 0.18 92);
-  --mint: oklch(0.9 0.2 128);
-  --coral: oklch(0.75 0.19 18);
-  --sky: oklch(0.84 0.13 224);
-  --lavender: oklch(0.83 0.14 302);
-  --peach: oklch(0.82 0.16 56);
-
-  /* Typography */
-  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
-  --font-body: "Space Grotesk", system-ui, sans-serif;
-  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ink-soft: var(--nb-ink-soft);
+  --cream: var(--nb-cream);
+  --card-white: var(--nb-surface);
+  --paper: var(--nb-paper);
+  --butter: var(--nb-butter);
+  --mint: var(--nb-mint);
+  --coral: var(--nb-coral);
+  --sky: var(--nb-sky);
+  --lavender: var(--nb-lavender);
+  --peach: var(--nb-peach);
 
   /* Fluid Type Scale (max <= 2.5x min for 200% zoom WCAG compliance) */
   --text-hero: clamp(2.75rem, 1.4rem + 4.4vw, 5.6rem);
@@ -162,10 +155,6 @@
   background: var(--butter);
   box-shadow: 3px 3px 0 var(--ink);
   margin-block-end: 16px;
-}
-
-.whisp-landing .kicker-tag.kicker-mint {
-  background: var(--mint);
 }
 
 .whisp-landing .kicker-tag.kicker-sky {
@@ -374,10 +363,6 @@
 
 .whisp-landing .brutal-btn.btn-butter {
   background: var(--butter);
-}
-
-.whisp-landing .brutal-btn.btn-lavender {
-  background: var(--lavender);
 }
 
 .whisp-landing .brutal-btn:hover:not(:disabled) {
@@ -895,389 +880,7 @@
 }
 
 /* ==========================================================================
-   ROOM 3: INTERACTIVE CIRCLE PLAYGROUND (SPLIT NOTEBOOK GRID)
-   ========================================================================== */
-.whisp-landing .room-playground {
-  background-color: var(--cream);
-  color: var(--ink);
-  padding-block: clamp(64px, 9vw, 120px);
-  padding-inline: clamp(16px, 4vw, 48px);
-  border-bottom: var(--border-w) solid var(--ink);
-  --focus-ring: var(--ink);
-  background-image: linear-gradient(
-      to right,
-      oklch(0.16 0.03 282 / 0.055) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      oklch(0.16 0.03 282 / 0.055) 1px,
-      transparent 1px
-    );
-  background-size: 32px 32px;
-}
-
-.whisp-landing .playground-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: clamp(28px, 4vw, 56px);
-  align-items: start;
-}
-
-.whisp-landing .playground-composer-col {
-  position: sticky;
-  inset-block-start: 84px;
-}
-
-.whisp-landing .prompt-chip-row {
-  margin-block-start: 22px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.whisp-landing .prompt-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-block-size: 36px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 2.5px solid var(--ink);
-  background: var(--butter);
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.78rem;
-  cursor: pointer;
-  box-shadow: 3px 3px 0 var(--ink);
-  transition: transform 0.14s var(--ease-out),
-    background-color 0.14s ease, box-shadow 0.14s ease;
-}
-
-.whisp-landing .prompt-chip:hover {
-  background: var(--sky);
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 var(--ink);
-}
-
-.whisp-landing .prompt-chip:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--ink);
-}
-
-.whisp-landing .brutal-composer {
-  margin-block-start: 18px;
-  background: var(--card-white);
-  border: var(--border-w) solid var(--ink);
-  border-radius: 22px;
-  padding: 20px;
-  box-shadow: 9px 9px 0 var(--coral);
-}
-
-.whisp-landing .composer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-block-end: 14px;
-}
-
-.whisp-landing .composer-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.whisp-landing .mini-avatar {
-  inline-size: 38px;
-  block-size: 38px;
-  border-radius: 50%;
-  border: 2.5px solid var(--ink);
-  background: var(--lavender);
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-}
-
-.whisp-landing .stamp-pill {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.72rem;
-  padding: 4px 10px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--paper);
-}
-
-.whisp-landing .composer-textarea {
-  inline-size: 100%;
-  min-block-size: 106px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 2.5px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 1rem;
-  line-height: 1.5;
-  resize: vertical;
-}
-
-.whisp-landing .composer-foot {
-  margin-block-start: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.whisp-landing .char-pill {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.78rem;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 2px solid var(--ink);
-  background: var(--paper);
-}
-
-.whisp-landing .char-pill.is-warn {
-  background: var(--peach);
-}
-
-.whisp-landing .char-pill.is-danger {
-  background: var(--coral);
-}
-
-.whisp-landing .composer-feedback-slot {
-  min-block-size: 18px;
-}
-
-.whisp-landing .feedback-pill {
-  margin-block: 12px 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  border: 2px solid var(--ink);
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.78rem;
-}
-
-.whisp-landing .feedback-pill.is-ok {
-  background: var(--mint);
-}
-
-.whisp-landing .feedback-pill.is-error {
-  background: var(--coral);
-}
-
-/* Feed side */
-.whisp-landing .feed-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-block-end: 16px;
-}
-
-.whisp-landing .feed-label {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.82rem;
-  letter-spacing: 0.06em;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--butter);
-}
-
-.whisp-landing .sort-group {
-  display: inline-flex;
-  gap: 8px;
-}
-
-.whisp-landing .sort-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-block-size: 36px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 2.5px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.78rem;
-  cursor: pointer;
-  transition: transform 0.14s var(--ease-out), background-color 0.14s ease;
-}
-
-.whisp-landing .sort-tab.is-active {
-  background: var(--sky);
-  box-shadow: 3px 3px 0 var(--ink);
-}
-
-.whisp-landing .sort-tab:hover {
-  transform: translateY(-1px);
-}
-
-.whisp-landing .playground-feed-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 16px;
-}
-
-.whisp-landing .whisp-card {
-  background: var(--card-white);
-  border: var(--border-w) solid var(--ink);
-  border-radius: 20px;
-  padding: 18px 20px;
-  box-shadow: var(--shadow-md);
-  transition: translate 0.18s var(--ease-out);
-}
-
-.whisp-landing .whisp-card:hover {
-  translate: -2px -2px;
-}
-
-.whisp-landing .whisp-card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-block-end: 10px;
-}
-
-.whisp-landing .whisp-author {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.whisp-landing .whisp-dot {
-  inline-size: 11px;
-  block-size: 11px;
-  border-radius: 50%;
-  border: 2px solid var(--ink);
-}
-
-.whisp-landing .whisp-card-text {
-  margin: 0;
-  font-size: 1.02rem;
-  line-height: 1.5;
-  overflow-wrap: break-word;
-}
-
-.whisp-landing .whisp-card-actions {
-  margin-block-start: 14px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.whisp-landing .vote-btn,
-.whisp-landing .reply-toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-block-size: 34px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 2px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.78rem;
-  cursor: pointer;
-  transition: transform 0.12s var(--ease-out), background-color 0.12s ease;
-}
-
-.whisp-landing .vote-btn.is-up {
-  background: var(--mint);
-  box-shadow: 2px 2px 0 var(--ink);
-}
-
-.whisp-landing .vote-btn.is-down {
-  background: var(--coral);
-  box-shadow: 2px 2px 0 var(--ink);
-}
-
-.whisp-landing .reply-toggle-btn {
-  margin-inline-start: auto;
-  background: var(--card-white);
-}
-
-.whisp-landing .reply-toggle-btn[aria-expanded="true"] {
-  background: var(--butter);
-}
-
-.whisp-landing .vote-btn:active,
-.whisp-landing .reply-toggle-btn:active {
-  transform: scale(0.95);
-}
-
-.whisp-landing .points-pill {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.78rem;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 2px solid var(--ink);
-  background: var(--card-white);
-}
-
-.whisp-landing .points-pill.is-pos {
-  background: var(--butter);
-}
-
-.whisp-landing .points-pill.is-neg {
-  background: var(--peach);
-}
-
-.whisp-landing .whisp-replies {
-  margin-block-start: 14px;
-  padding-block-start: 12px;
-  border-top: 2px dashed var(--ink);
-}
-
-.whisp-landing .reply-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.whisp-landing .reply-item {
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  padding: 8px 12px;
-  font-size: 0.9rem;
-}
-
-.whisp-landing .reply-empty {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  opacity: 0.75;
-}
-
-/* ==========================================================================
-   ROOM 4: BROKEN-GRID PRIVATE CHATS & NOTIFICATIONS
+   ROOM 3: BROKEN-GRID PRIVATE CHATS & NOTIFICATIONS
    ========================================================================== */
 .whisp-landing .room-realtime {
   background: var(--lavender);
@@ -1302,10 +905,6 @@
 .whisp-landing .realtime-stage {
   grid-column: 6 / 13;
   position: relative;
-}
-
-.whisp-landing .dm-window-wipe {
-  border-radius: 24px;
 }
 
 .whisp-landing .dm-window {
@@ -1944,7 +1543,6 @@
    ========================================================================== */
 @media (max-width: 980px) {
   .whisp-landing .hero-grid,
-  .whisp-landing .playground-grid,
   .whisp-landing .theme-lab-card {
     grid-template-columns: 1fr;
   }
@@ -1957,10 +1555,6 @@
 
   .whisp-landing .hero-stage-col {
     padding: clamp(24px, 4vw, 40px) clamp(16px, 4vw, 40px);
-  }
-
-  .whisp-landing .playground-composer-col {
-    position: static;
   }
 
   .whisp-landing .bento-grid {
@@ -2082,9 +1676,7 @@
   .whisp-landing .room-hero,
   .whisp-landing .hero-copy-col,
   .whisp-landing .hero-stage-col,
-  .whisp-landing .sawtooth-seam,
   .whisp-landing .room-bento,
-  .whisp-landing .room-playground,
   .whisp-landing .room-realtime,
   .whisp-landing .room-theme-lab,
   .whisp-landing .room-final,
@@ -2097,14 +1689,11 @@
   .whisp-landing .hero-word-block,
   .whisp-landing .eyebrow-chip,
   .whisp-landing .bento-card,
-  .whisp-landing .whisp-card,
-  .whisp-landing .brutal-composer,
   .whisp-landing .hero-main-card,
   .whisp-landing .hero-back-card,
   .whisp-landing .dm-window,
   .whisp-landing .theme-lab-card,
   .whisp-landing .preview-device-frame,
-  .whisp-landing .final-poster-card,
   .whisp-landing .stack-card,
   .whisp-landing .notif-overlap-card {
     background: Canvas;
@@ -2117,20 +1706,13 @@
   .whisp-landing .stack-dot-btn,
   .whisp-landing .stack-shuffle-btn,
   .whisp-landing .footer-repo-pill,
-  .whisp-landing .zine-pill.pill-like,
-  .whisp-landing .vote-btn,
-  .whisp-landing .sort-tab,
-  .whisp-landing .prompt-chip,
-  .whisp-landing .reply-toggle-btn {
+  .whisp-landing .zine-pill.pill-like {
     background: ButtonFace;
     color: ButtonText;
     border: 2px solid ButtonText;
     box-shadow: none;
   }
 
-  .whisp-landing .vote-btn.is-up,
-  .whisp-landing .vote-btn.is-down,
-  .whisp-landing .sort-tab.is-active,
   .whisp-landing .anchor-pill.is-active {
     background: Highlight;
     color: HighlightText;
