@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 import User from "../models/userModel.js";
+import Notification from "../models/notificationModel.js";
+import { createNotification } from "../services/notificationService.js";
 
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
 const idMatches = (a, b) => a?.toString() === b?.toString();
@@ -51,6 +53,13 @@ export const sendFriendRequest = async (req, res) => {
     receiver.friendRequests.push(senderId);
     await receiver.save();
 
+    await createNotification({
+      recipientId: receiverId,
+      actorId: senderId,
+      type: "friend_request",
+      message: "sent you a friend request",
+    });
+
     res.status(200).json({ message: "Friend request sent" });
   } catch (error) {
     console.error("Send friend request error:", error);
@@ -81,6 +90,11 @@ export const cancelFriendRequest = async (req, res) => {
     }
 
     await receiver.save();
+    await Notification.deleteMany({
+      recipient: receiverId,
+      actor: senderId,
+      type: "friend_request",
+    });
     res.status(200).json({ message: "Friend request cancelled" });
   } catch (error) {
     console.error(error);
@@ -132,6 +146,13 @@ export const acceptFriendRequest = async (req, res) => {
     sender.friends.push(receiverId);
 
     await Promise.all([receiver.save(), sender.save()]);
+
+    await createNotification({
+      recipientId: senderId,
+      actorId: receiverId,
+      type: "friend_accepted",
+      message: "accepted your friend request",
+    });
 
     res.status(200).json({ message: "Friend request accepted" });
   } catch (error) {
@@ -256,12 +277,25 @@ export const getMutualFriends = async (req, res) => {
     const userId = req.user._id;
 
     const [user, friend] = await Promise.all([
-      User.findById(userId).populate("friends", "username avatar"),
-      User.findById(friendId).populate("friends", "username avatar"),
+      User.findById(userId)
+        .select("friends blocked")
+        .populate("friends", "username avatar"),
+      User.findById(friendId)
+        .select("friends blocked")
+        .populate("friends", "username avatar"),
     ]);
 
     if (!user || !friend) {
       return res.status(404).json({ message: "User not found" });
+    }
+
+    if (
+      (friend.blocked || []).some((id) => idMatches(id, userId)) ||
+      (user.blocked || []).some((id) => idMatches(id, friendId))
+    ) {
+      return res
+        .status(403)
+        .json({ message: "Cannot view mutual friends for this user" });
     }
 
     const userFriendIds = new Set(user.friends.map((f) => f._id.toString()));

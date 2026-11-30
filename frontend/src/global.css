@@ -184,7 +184,7 @@
     border-radius: 1rem;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
     position: relative;
-    overflow: hidden;
+    overflow: visible;
   }
 
   .dark .neo-glass-navbar {

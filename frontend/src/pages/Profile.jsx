@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { useSocket } from "@/hooks/useSocket";
 import * as userAPI from "@/api/userAPI";
 import * as friendAPI from "@/api/friendAPI";
 import * as whisperAPI from "@/api/whisperAPI";
@@ -8,6 +9,14 @@ import { applyLikeUpdate, applyDislikeUpdate } from "@/lib/whisperState";
 import ProfileHeader from "@/components/ProfileHeader";
 import WhisperCard from "@/components/WhisperCard";
 import EditProfileModal from "@/components/EditProfileModal";
+import UserAvatar from "@/components/UserAvatar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, Lock, MessageSquare, Ban } from "lucide-react";
@@ -17,6 +26,7 @@ const PAGE_LIMIT = 10;
 export default function Profile() {
   const { id } = useParams();
   const { user: currentUser, updateUser } = useAuth();
+  const { refreshFriendRequestsCount } = useSocket();
   const [profile, setProfile] = useState(null);
   const [whispers, setWhispers] = useState([]);
   const [page, setPage] = useState(1);
@@ -29,6 +39,10 @@ export default function Profile() {
   const [whispersForbidden, setWhispersForbidden] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+
+  const [isMutualModalOpen, setIsMutualModalOpen] = useState(false);
+  const [mutualFriends, setMutualFriends] = useState([]);
+  const [mutualLoading, setMutualLoading] = useState(false);
 
   const isOwnProfile = currentUser?._id === id;
 
@@ -94,7 +108,9 @@ export default function Profile() {
       setProfile(res.data);
       await fetchUserWhispers({ pageNum: 1, append: false });
     } catch (err) {
-      setActionError(err.response?.data?.message || "Failed to refresh profile");
+      setActionError(
+        err.response?.data?.message || "Failed to refresh profile"
+      );
     }
   };
 
@@ -104,6 +120,7 @@ export default function Profile() {
     try {
       await fn();
       await refreshProfileAndWhispers();
+      refreshFriendRequestsCount();
     } catch (err) {
       setActionError(err.response?.data?.message || "Action failed");
     } finally {
@@ -137,6 +154,22 @@ export default function Profile() {
     return runFriendAction(() => userAPI.blockUser(id));
   };
 
+  const handleShowMutualFriends = async () => {
+    setIsMutualModalOpen(true);
+    setMutualLoading(true);
+    try {
+      const res = await friendAPI.getMutualFriends(id);
+      setMutualFriends(res.data || []);
+    } catch (err) {
+      setActionError(
+        err.response?.data?.message || "Failed to load mutual friends"
+      );
+      setIsMutualModalOpen(false);
+    } finally {
+      setMutualLoading(false);
+    }
+  };
+
   const handleCommentUpdate = (whisperId, updatedComments) => {
     setWhispers((prev) =>
       prev.map((w) =>
@@ -150,7 +183,9 @@ export default function Profile() {
       const res = await whisperAPI.likeWhisper(whisperId);
       setWhispers((prev) =>
         prev.map((w) =>
-          w._id === whisperId ? applyLikeUpdate(w, currentUser._id, res.data) : w
+          w._id === whisperId
+            ? applyLikeUpdate(w, currentUser._id, res.data)
+            : w
         )
       );
     } catch (err) {
@@ -251,6 +286,7 @@ export default function Profile() {
         profile={profile}
         isOwnProfile={isOwnProfile}
         onEditProfile={() => setIsEditModalOpen(true)}
+        onShowMutualFriends={handleShowMutualFriends}
       />
 
       {actionError && (
@@ -338,6 +374,44 @@ export default function Profile() {
         onSave={handleSaveProfile}
       />
 
+      <Dialog open={isMutualModalOpen} onOpenChange={setIsMutualModalOpen}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle>Mutual Friends</DialogTitle>
+            <DialogDescription>
+              Friends you share with @{profile.username}
+            </DialogDescription>
+          </DialogHeader>
+          {mutualLoading ? (
+            <div className="flex justify-center py-6">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+          ) : mutualFriends.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4 text-center">
+              No mutual friends found.
+            </p>
+          ) : (
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {mutualFriends.map((mf) => (
+                <Link
+                  key={mf._id}
+                  to={`/profile/${mf._id}`}
+                  onClick={() => setIsMutualModalOpen(false)}
+                  className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted transition-colors"
+                >
+                  <UserAvatar
+                    username={mf.username}
+                    avatar={mf.avatar}
+                    size="sm"
+                  />
+                  <span className="text-sm font-medium">@{mf.username}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <div className="mb-4">
         <h2 className="text-xl font-semibold text-foreground">
           {isOwnProfile ? "Your Whispers" : `@${profile.username}'s Whispers`}
@@ -352,11 +426,14 @@ export default function Profile() {
         <div className="border border-dashed border-border rounded-lg p-8 text-center">
           <Lock className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
           <p className="text-sm font-medium text-foreground">
-            Friends-only whispers
+            {profile.relationship?.isBlocked
+              ? `You have blocked @${profile.username}`
+              : "Friends-only whispers"}
           </p>
           <p className="text-xs text-muted-foreground mt-1">
-            Become friends with @{profile.username} to view their whispers and
-            comments.
+            {profile.relationship?.isBlocked
+              ? "Unblock this user if you want to interact with them again."
+              : `Become friends with @${profile.username} to view their whispers and comments.`}
           </p>
         </div>
       ) : whispers.length === 0 ? (

@@ -192,6 +192,17 @@ export default function Settings() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleProfileSave} className="space-y-4">
+            {user?.email && (
+              <div className="space-y-1.5">
+                <Label htmlFor="settings-email">Account Email</Label>
+                <Input
+                  id="settings-email"
+                  value={user.email}
+                  disabled
+                  readOnly
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="settings-username">Username</Label>
               <Input

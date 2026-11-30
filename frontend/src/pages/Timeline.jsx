@@ -7,8 +7,9 @@ import { applyLikeUpdate, applyDislikeUpdate } from "@/lib/whisperState";
 import WhisperCard from "@/components/WhisperCard";
 import WhisperComposer from "@/components/WhisperComposer";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { RefreshCw, Loader2 } from "lucide-react";
+import { RefreshCw, Loader2, Search, X } from "lucide-react";
 
 const PAGE_LIMIT = 10;
 
@@ -18,6 +19,8 @@ export default function Timeline() {
   const [page, setPage] = useState(1);
   const [hasNext, setHasNext] = useState(false);
   const [sort, setSort] = useState("new");
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
@@ -25,16 +28,21 @@ export default function Timeline() {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const fetchTimeline = useCallback(
-    async ({ pageNum = 1, append = false, showLoader = true, sortMode = sort } = {}) => {
+    async ({
+      pageNum = 1,
+      append = false,
+      showLoader = true,
+      sortMode = sort,
+      q = searchQuery,
+    } = {}) => {
       try {
         if (showLoader && !append) setLoading(true);
         if (append) setLoadingMore(true);
         setError("");
-        const res = await whisperAPI.getTimeline({
-          page: pageNum,
-          limit: PAGE_LIMIT,
-          sort: sortMode,
-        });
+        const params = { page: pageNum, limit: PAGE_LIMIT, sort: sortMode };
+        if (q) params.q = q;
+
+        const res = await whisperAPI.getTimeline(params);
         const items = res.data?.data ?? res.data ?? [];
         const pagination = res.data?.pagination;
 
@@ -48,18 +56,39 @@ export default function Timeline() {
         setLoadingMore(false);
       }
     },
-    [sort]
+    [sort, searchQuery]
   );
 
   useEffect(() => {
-    fetchTimeline({ pageNum: 1, append: false, showLoader: true, sortMode: sort });
-  }, [fetchTimeline, sort]);
+    fetchTimeline({
+      pageNum: 1,
+      append: false,
+      showLoader: true,
+      sortMode: sort,
+      q: searchQuery,
+    });
+  }, [fetchTimeline, sort, searchQuery]);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setSearchQuery(searchInput.trim());
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput("");
+    setSearchQuery("");
+  };
 
   const handleCreateWhisper = async (content) => {
     setIsSubmitting(true);
     try {
       const res = await whisperAPI.createWhisper(content);
-      setWhispers((prev) => [res.data, ...prev]);
+      if (!searchQuery) {
+        setWhispers((prev) => [res.data, ...prev]);
+      } else {
+        setSearchInput("");
+        setSearchQuery("");
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -112,7 +141,13 @@ export default function Timeline() {
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await fetchTimeline({ pageNum: 1, append: false, showLoader: false, sortMode: sort });
+    await fetchTimeline({
+      pageNum: 1,
+      append: false,
+      showLoader: false,
+      sortMode: sort,
+      q: searchQuery,
+    });
     setIsRefreshing(false);
   };
 
@@ -123,6 +158,7 @@ export default function Timeline() {
       append: true,
       showLoader: false,
       sortMode: sort,
+      q: searchQuery,
     });
   };
 
@@ -203,7 +239,7 @@ export default function Timeline() {
 
       {/* Center feed */}
       <div className="flex-1 min-w-0 max-w-2xl mx-auto lg:mx-0 px-2 sm:px-4 lg:px-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-6 animate-slide-up">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 animate-slide-up">
           <div>
             <h1 className="text-2xl font-semibold text-neo-primary mb-1">
               Timeline
@@ -254,6 +290,32 @@ export default function Timeline() {
           </div>
         </div>
 
+        {/* Feed keyword search */}
+        <form onSubmit={handleSearchSubmit} className="flex gap-2 mb-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search whispers in your circle..."
+              className="pl-8 pr-8 h-8 text-xs"
+            />
+            {(searchInput || searchQuery) && (
+              <button
+                type="button"
+                aria-label="Clear whisper search"
+                onClick={handleClearSearch}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <Button type="submit" size="sm" variant="outline" className="h-8 text-xs">
+            Filter
+          </Button>
+        </form>
+
         <div className="animate-slide-up stagger-1">
           <WhisperComposer
             onSubmit={handleCreateWhisper}
@@ -270,12 +332,28 @@ export default function Timeline() {
         {whispers.length === 0 ? (
           <div className="text-center py-16 animate-slide-up stagger-2">
             <div className="mb-4 text-4xl opacity-30">🕊️</div>
-            <p className="text-neo-muted text-sm mb-1">No whispers yet</p>
+            <p className="text-neo-muted text-sm mb-1">
+              {searchQuery
+                ? `No whispers matching "${searchQuery}"`
+                : "No whispers yet"}
+            </p>
             <p className="text-xs text-neo-muted">
-              Post something or{" "}
-              <Link to="/friends" className="underline text-neo-primary">
-                connect with friends
-              </Link>
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  className="underline text-neo-primary"
+                >
+                  Clear filter
+                </button>
+              ) : (
+                <>
+                  Post something or{" "}
+                  <Link to="/friends" className="underline text-neo-primary">
+                    connect with friends
+                  </Link>
+                </>
+              )}
             </p>
           </div>
         ) : (

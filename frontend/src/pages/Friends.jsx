@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import * as friendAPI from "@/api/friendAPI";
 import * as userAPI from "@/api/userAPI";
+import { useSocket } from "@/hooks/useSocket";
 import UserAvatar from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,27 @@ import {
 } from "lucide-react";
 
 export default function Friends() {
-  const [activeTab, setActiveTab] = useState("friends");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { refreshFriendRequestsCount } = useSocket();
+  const initialTab = searchParams.get("tab");
+  const validTab = ["friends", "incoming", "outgoing"].includes(initialTab)
+    ? initialTab
+    : initialTab === "requests"
+    ? "incoming"
+    : "friends";
+  const [activeTab, setActiveTab] = useState(validTab);
+
+  useEffect(() => {
+    const param = searchParams.get("tab");
+    if (param === "requests" || param === "incoming") setActiveTab("incoming");
+    else if (param === "outgoing") setActiveTab("outgoing");
+    else if (param === "friends") setActiveTab("friends");
+  }, [searchParams]);
+
+  const changeTab = (tab) => {
+    setActiveTab(tab);
+    setSearchParams(tab === "friends" ? {} : { tab });
+  };
   const [friends, setFriends] = useState([]);
   const [incomingRequests, setIncomingRequests] = useState([]);
   const [outgoingRequests, setOutgoingRequests] = useState([]);
@@ -97,6 +118,7 @@ export default function Friends() {
       setIncomingRequests((prev) => prev.filter((r) => r._id !== senderId));
       const res = await friendAPI.getFriends();
       setFriends(res.data);
+      refreshFriendRequestsCount();
     } catch (err) {
       setActionError(
         err.response?.data?.message || "Failed to accept friend request"
@@ -109,6 +131,7 @@ export default function Friends() {
     try {
       await friendAPI.rejectRequest(senderId);
       setIncomingRequests((prev) => prev.filter((r) => r._id !== senderId));
+      refreshFriendRequestsCount();
     } catch (err) {
       setActionError(
         err.response?.data?.message || "Failed to reject friend request"
@@ -265,7 +288,7 @@ export default function Friends() {
       {/* Tabs */}
       <div className="flex gap-2 mb-6 border-b border-border overflow-x-auto">
         <button
-          onClick={() => setActiveTab("friends")}
+          onClick={() => changeTab("friends")}
           className={`px-4 py-2 font-medium transition-colors whitespace-nowrap ${
             activeTab === "friends"
               ? "text-foreground border-b-2 border-foreground"
@@ -278,7 +301,7 @@ export default function Friends() {
           </div>
         </button>
         <button
-          onClick={() => setActiveTab("incoming")}
+          onClick={() => changeTab("incoming")}
           className={`px-4 py-2 font-medium transition-colors whitespace-nowrap ${
             activeTab === "incoming"
               ? "text-foreground border-b-2 border-foreground"
@@ -291,7 +314,7 @@ export default function Friends() {
           </div>
         </button>
         <button
-          onClick={() => setActiveTab("outgoing")}
+          onClick={() => changeTab("outgoing")}
           className={`px-4 py-2 font-medium transition-colors whitespace-nowrap ${
             activeTab === "outgoing"
               ? "text-foreground border-b-2 border-foreground"

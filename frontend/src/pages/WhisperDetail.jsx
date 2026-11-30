@@ -15,6 +15,7 @@ export default function WhisperDetail() {
   const [whisper, setWhisper] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
 
   useEffect(() => {
     const load = async () => {
@@ -33,17 +34,29 @@ export default function WhisperDetail() {
   }, [id]);
 
   const handleLike = async (whisperId) => {
-    const res = await whisperAPI.likeWhisper(whisperId);
-    setWhisper((prev) =>
-      prev ? applyLikeUpdate(prev, user._id, res.data) : prev
-    );
+    setActionError("");
+    try {
+      const res = await whisperAPI.likeWhisper(whisperId);
+      setWhisper((prev) =>
+        prev ? applyLikeUpdate(prev, user._id, res.data) : prev
+      );
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Failed to like whisper");
+    }
   };
 
   const handleDislike = async (whisperId) => {
-    const res = await whisperAPI.dislikeWhisper(whisperId);
-    setWhisper((prev) =>
-      prev ? applyDislikeUpdate(prev, user._id, res.data) : prev
-    );
+    setActionError("");
+    try {
+      const res = await whisperAPI.dislikeWhisper(whisperId);
+      setWhisper((prev) =>
+        prev ? applyDislikeUpdate(prev, user._id, res.data) : prev
+      );
+    } catch (err) {
+      setActionError(
+        err.response?.data?.message || "Failed to dislike whisper"
+      );
+    }
   };
 
   const handleEdit = async (whisperId, content) => {
@@ -72,6 +85,12 @@ export default function WhisperDetail() {
           </Link>
         </Button>
       </div>
+
+      {actionError && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center py-16">

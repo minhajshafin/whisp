@@ -7,6 +7,7 @@ import whisperRoutes from "./routes/whisperRoutes.js";
 import friendRoutes from "./routes/friendRoutes.js";
 import messageRoutes from "./routes/messageRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
 
 export const createApp = () => {
   const app = express();
@@ -58,12 +59,12 @@ export const createApp = () => {
   app.use("/api/whispers", whisperRoutes);
   app.use("/api/friends", friendRoutes);
   app.use("/api/messages", messageRoutes);
+  app.use("/api/notifications", notificationRoutes);
 
   app.get("/", (req, res) => {
     res.send("Welcome to Whisp API!");
   });
 
-  // Malformed JSON and fallback error handler
   app.use((err, req, res, next) => {
     if (err?.type === "entity.parse.failed") {
       return res.status(400).json({ message: "Invalid JSON payload" });

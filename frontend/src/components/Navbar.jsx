@@ -1,9 +1,11 @@
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { useSocket } from "@/hooks/useSocket";
 import * as authAPI from "@/api/authAPI";
 import * as userAPI from "@/api/userAPI";
 import UserAvatar from "@/components/UserAvatar";
+import { formatDistanceToNow } from "date-fns";
 import {
   Search,
   User,
@@ -11,23 +13,50 @@ import {
   Settings as SettingsIcon,
   Users,
   MessageSquare,
+  Bell,
 } from "lucide-react";
+
+const NOTIFICATION_LABELS = {
+  friend_request: "sent you a friend request",
+  friend_accepted: "accepted your friend request",
+  whisper_like: "liked your whisper",
+  comment: "commented on your whisper",
+  reply: "replied to a comment",
+  comment_like: "liked your comment",
+  reply_like: "liked your reply",
+};
 
 const Navbar = () => {
   const { user, logout } = useAuth();
+  const {
+    totalUnreadMessages,
+    notifications,
+    unreadNotifications,
+    pendingFriendRequests,
+    markNotificationRead,
+    markAllNotificationsRead,
+    clearAllNotifications,
+  } = useSocket();
   const navigate = useNavigate();
   const location = useLocation();
+
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searchError, setSearchError] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+
   const searchBoxRef = useRef(null);
+  const notifBoxRef = useRef(null);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
         setShowDropdown(false);
+      }
+      if (notifBoxRef.current && !notifBoxRef.current.contains(e.target)) {
+        setShowNotifications(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -87,6 +116,20 @@ const Navbar = () => {
     navigate(`/profile/${userId}`);
   };
 
+  const handleNotificationClick = async (notif) => {
+    setShowNotifications(false);
+    if (!notif.read) {
+      await markNotificationRead(notif._id, true);
+    }
+    if (notif.whisper) {
+      navigate(`/whispers/${notif.whisper}`);
+    } else if (notif.type === "friend_request") {
+      navigate("/friends?tab=requests");
+    } else if (notif.actor?._id) {
+      navigate(`/profile/${notif.actor._id}`);
+    }
+  };
+
   return (
     <nav className="sticky top-0 z-50 px-3 sm:px-4 pt-3 sm:pt-4">
       <div className="neo-glass-navbar max-w-6xl mx-auto px-4 sm:px-6 py-2.5 sm:py-3">
@@ -106,9 +149,12 @@ const Navbar = () => {
             {user && (
               <>
                 {/* Search Bar */}
-                <div ref={searchBoxRef} className="relative order-last sm:order-none w-full sm:w-auto">
+                <div
+                  ref={searchBoxRef}
+                  className="relative order-last sm:order-none w-full sm:w-auto"
+                >
                   <form onSubmit={handleSearch} className="flex items-center">
-                    <div className="relative w-full sm:w-56 md:w-64">
+                    <div className="relative w-full sm:w-52 md:w-64">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neo-muted" />
                       <input
                         type="text"
@@ -172,6 +218,13 @@ const Navbar = () => {
                   >
                     <Users className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Friends</span>
+                    {pendingFriendRequests > 0 && (
+                      <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[10px] font-semibold leading-4">
+                        {pendingFriendRequests > 99
+                          ? "99+"
+                          : pendingFriendRequests}
+                      </span>
+                    )}
                   </Link>
                   <Link
                     to="/messages"
@@ -183,7 +236,116 @@ const Navbar = () => {
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Messages</span>
+                    {totalUnreadMessages > 0 && (
+                      <span
+                        data-testid="unread-messages-badge"
+                        className="ml-0.5 px-1.5 py-0.2 rounded-full bg-violet-600 text-white text-[10px] font-semibold leading-4"
+                      >
+                        {totalUnreadMessages > 99 ? "99+" : totalUnreadMessages}
+                      </span>
+                    )}
                   </Link>
+
+                  {/* Notifications Bell */}
+                  <div ref={notifBoxRef} className="relative">
+                    <button
+                      type="button"
+                      aria-label="Notifications"
+                      onClick={() => setShowNotifications((prev) => !prev)}
+                      className="relative p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-all"
+                    >
+                      <Bell className="h-3.5 w-3.5 text-neo-muted" />
+                      {unreadNotifications > 0 && (
+                        <span
+                          data-testid="unread-notifications-badge"
+                          className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center"
+                        >
+                          {unreadNotifications > 9 ? "9+" : unreadNotifications}
+                        </span>
+                      )}
+                    </button>
+
+                    {showNotifications && (
+                      <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-card border border-border rounded-lg shadow-xl overflow-hidden z-50">
+                        <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
+                          <span className="text-xs font-semibold text-foreground">
+                            Notifications
+                          </span>
+                          <div className="flex items-center gap-2 text-[11px]">
+                            {unreadNotifications > 0 && (
+                              <button
+                                type="button"
+                                onClick={markAllNotificationsRead}
+                                className="text-violet-600 dark:text-violet-400 hover:underline"
+                              >
+                                Mark all read
+                              </button>
+                            )}
+                            {notifications.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={clearAllNotifications}
+                                className="text-muted-foreground hover:text-foreground"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="max-h-80 overflow-y-auto divide-y divide-border">
+                          {notifications.length === 0 ? (
+                            <p className="text-xs text-muted-foreground text-center py-6">
+                              No notifications yet
+                            </p>
+                          ) : (
+                            notifications.map((notif) => (
+                              <button
+                                key={notif._id}
+                                type="button"
+                                onClick={() => handleNotificationClick(notif)}
+                                className={`w-full flex items-start gap-2.5 px-3 py-2.5 text-left hover:bg-muted transition-colors ${
+                                  !notif.read ? "bg-violet-50/40 dark:bg-violet-950/20" : ""
+                                }`}
+                              >
+                                <UserAvatar
+                                  username={notif.actor?.username}
+                                  avatar={notif.actor?.avatar}
+                                  size="xs"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs text-foreground leading-snug">
+                                    <span className="font-semibold">
+                                      @{notif.actor?.username || "someone"}
+                                    </span>{" "}
+                                    {NOTIFICATION_LABELS[notif.type] ||
+                                      notif.type}
+                                  </p>
+                                  {notif.message && (
+                                    <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                                      {notif.message}
+                                    </p>
+                                  )}
+                                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                                    {notif.createdAt
+                                      ? formatDistanceToNow(
+                                          new Date(notif.createdAt),
+                                          { addSuffix: true }
+                                        )
+                                      : ""}
+                                  </p>
+                                </div>
+                                {!notif.read && (
+                                  <span className="w-2 h-2 rounded-full bg-violet-600 mt-1 shrink-0" />
+                                )}
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <Link
                     to={`/profile/${user._id}`}
                     className={`px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-full transition-all flex items-center gap-1.5 text-neo-secondary relative ${

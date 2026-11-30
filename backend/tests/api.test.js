@@ -1,11 +1,15 @@
 import { describe, it, before, after, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { createApp } from "../app.js";
 import User from "../models/userModel.js";
 import Whisper from "../models/whisperModel.js";
+import Message from "../models/messageModel.js";
+import Notification from "../models/notificationModel.js";
 import TokenBlacklist from "../models/tokenBlacklistModel.js";
+import { initSocket, resetSocketState } from "../services/socketService.js";
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || "test-secret-key-whisp";
 
@@ -29,8 +33,10 @@ describe("Whisp Backend API & Privacy Guarantees", () => {
 
   before(async () => {
     const app = createApp();
+    server = http.createServer(app);
+    initSocket(server, "http://localhost:5173");
     await new Promise((resolve) => {
-      server = app.listen(0, "127.0.0.1", () => {
+      server.listen(0, "127.0.0.1", () => {
         const addr = server.address();
         baseUrl = `http://127.0.0.1:${addr.port}`;
         resolve();
@@ -39,6 +45,7 @@ describe("Whisp Backend API & Privacy Guarantees", () => {
   });
 
   after(async () => {
+    resetSocketState();
     await new Promise((resolve) => server.close(resolve));
   });
 
@@ -330,6 +337,7 @@ describe("Whisp Backend API & Privacy Guarantees", () => {
       makeQuery({ _id: id, username: id.toString() === ownerId.toString() ? "owner" : "other" })
     );
     mock.method(Whisper, "findById", () => makeQuery(whisperDoc));
+    mock.method(Notification, "deleteMany", async () => ({ deletedCount: 0 }));
 
     const forbiddenEdit = await fetch(`${baseUrl}/api/whispers/${whisperId}`, {
       method: "PUT",
@@ -397,5 +405,141 @@ describe("Whisp Backend API & Privacy Guarantees", () => {
     assert.equal(list[0].username, "pal");
     assert.equal(list[0].email, undefined);
     assert.equal(list[0].blocked, undefined);
+  });
+
+  it("returns notifications and unread counts on /api/notifications and /api/messages/unread", async () => {
+    const uid = makeObjectId();
+    const fid = makeObjectId();
+    const notifId = makeObjectId();
+    const token = jwt.sign({ id: uid.toString() }, process.env.JWT_SECRET, {
+      expiresIn: "1d",
+    });
+
+    mock.method(TokenBlacklist, "findOne", async () => null);
+    mock.method(User, "findById", () =>
+      makeQuery({ _id: uid, username: "alice" })
+    );
+    mock.method(Notification, "find", () =>
+      makeQuery([
+        {
+          _id: notifId,
+          recipient: uid,
+          actor: { _id: fid, username: "bob", avatar: "" },
+          type: "comment",
+          message: "hi!",
+          read: false,
+          createdAt: new Date(),
+        },
+      ])
+    );
+    mock.method(Notification, "countDocuments", async () => 1);
+    mock.method(Message, "aggregate", async () => [{ _id: fid, count: 3 }]);
+
+    const [notifRes, unreadRes] = await Promise.all([
+      fetch(`${baseUrl}/api/notifications`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+      fetch(`${baseUrl}/api/messages/unread`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+    ]);
+
+    assert.equal(notifRes.status, 200);
+    const notifBody = await notifRes.json();
+    assert.equal(notifBody.unreadCount, 1);
+    assert.equal(notifBody.notifications[0].actor.username, "bob");
+
+    assert.equal(unreadRes.status, 200);
+    const unreadBody = await unreadRes.json();
+    assert.equal(unreadBody.totalUnread, 3);
+    assert.equal(unreadBody.byFriend[fid.toString()], 3);
+  });
+
+  it("rejects unauthenticated Socket.IO polling handshake", async () => {
+    const sidRes = await fetch(
+      `${baseUrl}/socket.io/?EIO=4&transport=polling`
+    );
+    assert.equal(sidRes.status, 200);
+    const sidText = await sidRes.text();
+    const sidJson = JSON.parse(sidText.slice(1));
+
+    const connectRes = await fetch(
+      `${baseUrl}/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(
+        sidJson.sid
+      )}`,
+      {
+        method: "POST",
+        body: "40",
+      }
+    );
+    assert.equal(connectRes.status, 200);
+
+    const pollRes = await fetch(
+      `${baseUrl}/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(
+        sidJson.sid
+      )}`
+    );
+    const pollBody = await pollRes.text();
+    assert.ok(pollBody.includes("Authentication required"));
+  });
+
+  it("supports timeline keyword search q and conversations summary endpoint", async () => {
+    const uid = makeObjectId();
+    const fid = makeObjectId();
+    const token = jwt.sign({ id: uid.toString() }, process.env.JWT_SECRET, {
+      expiresIn: "1d",
+    });
+
+    let capturedFilter = null;
+    mock.method(TokenBlacklist, "findOne", async () => null);
+    mock.method(User, "findById", (id) => {
+      if (id.toString() === uid.toString()) {
+        return makeQuery({
+          _id: uid,
+          username: "alice",
+          friends: [{ _id: fid, username: "bob", avatar: "" }],
+          blocked: [],
+        });
+      }
+      return makeQuery({ _id: id });
+    });
+    mock.method(User, "find", () => makeQuery([]));
+    mock.method(Whisper, "countDocuments", async () => 0);
+    mock.method(Whisper, "find", (filter) => {
+      capturedFilter = filter;
+      return makeQuery([]);
+    });
+
+    const feedRes = await fetch(
+      `${baseUrl}/api/whispers/timeline?q=${encodeURIComponent("coffee.*")}&page=1&limit=5`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    assert.equal(feedRes.status, 200);
+    assert.ok(capturedFilter?.content?.$regex instanceof RegExp);
+    assert.equal(capturedFilter.content.$regex.test("coffee.*"), true);
+    assert.equal(capturedFilter.content.$regex.test("coffeeeee"), false);
+
+    mock.method(Message, "aggregate", async (pipeline) => {
+      const hasGroupBySender = pipeline.some((stage) => stage.$group?._id === "$sender");
+      if (hasGroupBySender) return [{ _id: fid, count: 2 }];
+      return [
+        {
+          _id: fid,
+          content: "latest hello",
+          sender: fid,
+          createdAt: new Date("2026-01-01T10:00:00Z"),
+        },
+      ];
+    });
+
+    const convRes = await fetch(`${baseUrl}/api/messages/conversations`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(convRes.status, 200);
+    const convs = await convRes.json();
+    assert.equal(convs.length, 1);
+    assert.equal(convs[0].username, "bob");
+    assert.equal(convs[0].unreadCount, 2);
+    assert.equal(convs[0].lastMessage.content, "latest hello");
   });
 });

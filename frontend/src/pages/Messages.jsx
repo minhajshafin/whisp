@@ -1,26 +1,39 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { getFriends } from "@/api/friendAPI";
-import { getConversation, sendMessage } from "@/api/messageAPI";
+import { useSocket } from "@/hooks/useSocket";
+import {
+  getConversations,
+  getConversation,
+  sendMessage,
+  markConversationRead,
+} from "@/api/messageAPI";
 import UserAvatar from "@/components/UserAvatar";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Send, MessageSquare, Users, ArrowLeft } from "lucide-react";
-
-const POLL_INTERVAL_MS = 4000;
+import { Send, MessageSquare, Users, ArrowLeft, Search } from "lucide-react";
 
 export default function Messages() {
   const { friendId: paramFriendId } = useParams();
   const { user } = useAuth();
+  const {
+    onlineFriendIds,
+    unreadByFriend,
+    setActiveChatFriend,
+    clearUnreadForFriend,
+    emitTyping,
+    subscribe,
+  } = useSocket();
 
   const [friends, setFriends] = useState([]);
   const [friendsLoading, setFriendsLoading] = useState(true);
+  const [friendFilter, setFriendFilter] = useState("");
 
   const [selectedFriend, setSelectedFriend] = useState(null);
   const [messages, setMessages] = useState([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
+  const [friendTyping, setFriendTyping] = useState(false);
 
   const [newMessage, setNewMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -28,57 +41,184 @@ export default function Messages() {
 
   const chatEndRef = useRef(null);
   const inputRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
+  const isTypingRef = useRef(false);
 
   useEffect(() => {
     const load = async () => {
       try {
         setError("");
-        const res = await getFriends();
-        setFriends(res.data);
-        if (paramFriendId) {
-          const match = res.data.find((f) => f._id === paramFriendId);
-          if (match) setSelectedFriend(match);
-        }
+        const res = await getConversations();
+        setFriends(res.data || []);
       } catch (err) {
-        setError(err.response?.data?.message || "Failed to load friends");
+        setError(err.response?.data?.message || "Failed to load conversations");
       } finally {
         setFriendsLoading(false);
       }
     };
     load();
-  }, [paramFriendId]);
-
-  const fetchConversation = useCallback(async (friendId, showSpinner = false) => {
-    if (!friendId) return;
-    if (showSpinner) setMessagesLoading(true);
-    try {
-      const res = await getConversation(friendId);
-      setMessages(res.data);
-      setError("");
-    } catch (err) {
-      setError(err.response?.data?.message || "Failed to load messages");
-    } finally {
-      if (showSpinner) setMessagesLoading(false);
-    }
   }, []);
 
   useEffect(() => {
-    if (!selectedFriend) return;
-    fetchConversation(selectedFriend._id, true);
+    if (!paramFriendId || friends.length === 0) return;
+    const match = friends.find((f) => f._id === paramFriendId);
+    if (match) setSelectedFriend(match);
+  }, [paramFriendId, friends]);
+
+  const updateFriendLastMessage = useCallback((friendId, msg) => {
+    if (!friendId || !msg) return;
+    setFriends((prev) => {
+      const updated = prev.map((f) =>
+        f._id === friendId
+          ? {
+              ...f,
+              lastMessage: {
+                content: msg.content,
+                sender: msg.sender?._id || msg.sender,
+                createdAt: msg.createdAt,
+              },
+            }
+          : f
+      );
+      return [...updated].sort((a, b) => {
+        const ta = a.lastMessage?.createdAt
+          ? new Date(a.lastMessage.createdAt).getTime()
+          : 0;
+        const tb = b.lastMessage?.createdAt
+          ? new Date(b.lastMessage.createdAt).getTime()
+          : 0;
+        return tb - ta;
+      });
+    });
+  }, []);
+
+  const fetchConversation = useCallback(
+    async (friendId) => {
+      if (!friendId) return;
+      setMessagesLoading(true);
+      try {
+        const res = await getConversation(friendId);
+        setMessages(res.data);
+        setError("");
+        clearUnreadForFriend(friendId);
+      } catch (err) {
+        setError(err.response?.data?.message || "Failed to load messages");
+      } finally {
+        setMessagesLoading(false);
+      }
+    },
+    [clearUnreadForFriend]
+  );
+
+  useEffect(() => {
+    const selectedId = selectedFriend?._id || null;
+    setActiveChatFriend(selectedId);
+    setFriendTyping(false);
+
+    if (!selectedId) return () => setActiveChatFriend(null);
+
+    fetchConversation(selectedId);
     inputRef.current?.focus();
 
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        fetchConversation(selectedFriend._id, false);
+    return () => {
+      setActiveChatFriend(null);
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = null;
       }
-    }, POLL_INTERVAL_MS);
+      if (isTypingRef.current) {
+        emitTyping(selectedId, false);
+        isTypingRef.current = false;
+      }
+    };
+  }, [selectedFriend, fetchConversation, setActiveChatFriend, emitTyping]);
 
-    return () => clearInterval(timer);
-  }, [selectedFriend, fetchConversation]);
+  // Subscribe to real-time messages, read receipts, and typing updates
+  useEffect(() => {
+    const selectedId = selectedFriend?._id;
+    if (!user?._id) return;
+
+    const unsubMessage = subscribe("message:new", (msg) => {
+      const senderId = msg?.sender?._id || msg?.sender;
+      const receiverId = msg?.receiver?._id || msg?.receiver;
+      const otherPartyId = senderId === user._id ? receiverId : senderId;
+
+      if (otherPartyId) {
+        updateFriendLastMessage(otherPartyId, msg);
+      }
+
+      if (!selectedId) return;
+      const belongsToOpenChat =
+        (senderId === selectedId && receiverId === user._id) ||
+        (senderId === user._id && receiverId === selectedId);
+      if (!belongsToOpenChat) return;
+
+      setMessages((prev) => {
+        if (prev.some((m) => m._id === msg._id)) return prev;
+        return [...prev, msg];
+      });
+
+      if (senderId === selectedId) {
+        setFriendTyping(false);
+        clearUnreadForFriend(selectedId);
+        markConversationRead(selectedId).catch(() => {});
+      }
+    });
+
+    const unsubTyping = subscribe("typing:update", ({ senderId, isTyping }) => {
+      if (selectedId && senderId === selectedId) {
+        setFriendTyping(Boolean(isTyping));
+      }
+    });
+
+    const unsubRead = subscribe("message:read", ({ readerId, readAt }) => {
+      if (!selectedId || readerId !== selectedId) return;
+      setMessages((prev) =>
+        prev.map((m) => {
+          const senderId = m.sender?._id || m.sender;
+          if (senderId === user._id && !m.readAt) {
+            return { ...m, readAt: readAt || new Date().toISOString() };
+          }
+          return m;
+        })
+      );
+    });
+
+    return () => {
+      unsubMessage();
+      unsubTyping();
+      unsubRead();
+    };
+  }, [
+    selectedFriend,
+    user?._id,
+    subscribe,
+    clearUnreadForFriend,
+    updateFriendLastMessage,
+  ]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
+
+  const handleInputChange = (e) => {
+    const val = e.target.value;
+    setNewMessage(val);
+
+    if (!selectedFriend?._id) return;
+    if (!isTypingRef.current && val.trim().length > 0) {
+      isTypingRef.current = true;
+      emitTyping(selectedFriend._id, true);
+    }
+
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => {
+      if (isTypingRef.current && selectedFriend?._id) {
+        isTypingRef.current = false;
+        emitTyping(selectedFriend._id, false);
+      }
+    }, 1500);
+  };
 
   const handleSend = async (e) => {
     e.preventDefault();
@@ -86,9 +226,23 @@ export default function Messages() {
     if (!text || !selectedFriend || isSending) return;
     setIsSending(true);
     setError("");
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
+    }
+    if (isTypingRef.current) {
+      isTypingRef.current = false;
+      emitTyping(selectedFriend._id, false);
+    }
+
     try {
       const res = await sendMessage(selectedFriend._id, text);
-      setMessages((prev) => [...prev, res.data]);
+      setMessages((prev) => {
+        if (prev.some((m) => m._id === res.data._id)) return prev;
+        return [...prev, res.data];
+      });
+      updateFriendLastMessage(selectedFriend._id, res.data);
       setNewMessage("");
     } catch (err) {
       setError(err.response?.data?.message || "Failed to send message");
@@ -96,6 +250,16 @@ export default function Messages() {
       setIsSending(false);
     }
   };
+
+  const filteredFriends = useMemo(() => {
+    const q = friendFilter.trim().toLowerCase();
+    if (!q) return friends;
+    return friends.filter((f) => f.username?.toLowerCase().includes(q));
+  }, [friends, friendFilter]);
+
+  const isSelectedOnline = selectedFriend
+    ? onlineFriendIds.has(selectedFriend._id)
+    : false;
 
   return (
     <div className="max-w-5xl mx-auto px-2 sm:px-4 py-6">
@@ -115,19 +279,31 @@ export default function Messages() {
         style={{ height: "calc(100vh - 200px)", minHeight: "460px" }}
       >
         <div className="flex h-full">
-          {/* Sidebar: friends list (hidden on mobile when a chat is open) */}
+          {/* Sidebar: friends list */}
           <div
             className={`${
               selectedFriend ? "hidden md:flex" : "flex"
-            } w-full md:w-64 shrink-0 border-r border-dashed border-zinc-200 dark:border-zinc-800 flex-col`}
+            } w-full md:w-72 shrink-0 border-r border-dashed border-zinc-200 dark:border-zinc-800 flex-col`}
           >
-            <div className="px-4 py-3 border-b border-dashed border-zinc-200 dark:border-zinc-800">
+            <div className="px-4 py-3 border-b border-dashed border-zinc-200 dark:border-zinc-800 space-y-2">
               <div className="flex items-center gap-2">
                 <Users className="h-3.5 w-3.5 text-neo-muted" />
                 <span className="text-xs font-semibold text-neo-secondary tracking-wide uppercase">
                   Friends
                 </span>
               </div>
+              {friends.length > 0 && (
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-neo-muted" />
+                  <input
+                    type="text"
+                    value={friendFilter}
+                    onChange={(e) => setFriendFilter(e.target.value)}
+                    placeholder="Filter friends..."
+                    className="w-full pl-7 pr-2.5 py-1 text-xs neo-input text-neo-primary"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex-1 overflow-y-auto">
@@ -154,34 +330,65 @@ export default function Messages() {
                     Find friends
                   </Link>
                 </div>
+              ) : filteredFriends.length === 0 ? (
+                <p className="text-xs text-neo-muted text-center py-6">
+                  No friends match &quot;{friendFilter}&quot;
+                </p>
               ) : (
                 <div className="p-2 space-y-0.5">
-                  {friends.map((friend) => {
+                  {filteredFriends.map((friend) => {
                     const isSelected = selectedFriend?._id === friend._id;
+                    const isOnline = onlineFriendIds.has(friend._id);
+                    const unreadCount = unreadByFriend[friend._id] || 0;
+                    const snippet = friend.lastMessage?.content || "";
                     return (
                       <button
                         key={friend._id}
                         onClick={() => setSelectedFriend(friend)}
-                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all ${
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-left transition-all ${
                           isSelected
                             ? "bg-zinc-100 dark:bg-zinc-900 neo-border"
                             : "hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
                         }`}
                       >
-                        <UserAvatar
-                          username={friend.username}
-                          avatar={friend.avatar}
-                          size="sm"
-                        />
-                        <span
-                          className={`text-sm truncate ${
-                            isSelected
-                              ? "font-semibold text-neo-primary"
-                              : "text-neo-secondary"
-                          }`}
-                        >
-                          @{friend.username}
-                        </span>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative shrink-0">
+                            <UserAvatar
+                              username={friend.username}
+                              avatar={friend.avatar}
+                              size="sm"
+                            />
+                            {isOnline && (
+                              <span
+                                title="Online"
+                                className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-background"
+                              />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p
+                              className={`text-sm truncate ${
+                                isSelected || unreadCount > 0
+                                  ? "font-semibold text-neo-primary"
+                                  : "text-neo-secondary"
+                              }`}
+                            >
+                              @{friend.username}
+                            </p>
+                            {snippet && (
+                              <p className="text-[11px] text-neo-muted truncate">
+                                {friend.lastMessage?.sender === user._id
+                                  ? `You: ${snippet}`
+                                  : snippet}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        {unreadCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-semibold shrink-0">
+                            {unreadCount}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -190,7 +397,7 @@ export default function Messages() {
             </div>
           </div>
 
-          {/* Main: chat panel (hidden on mobile until a friend is selected) */}
+          {/* Main: chat panel */}
           <div
             className={`${
               selectedFriend ? "flex" : "hidden md:flex"
@@ -203,36 +410,50 @@ export default function Messages() {
                   Select a friend to start chatting
                 </p>
                 <p className="text-xs text-neo-muted mt-1 opacity-70">
-                  Only friends can message each other
+                  Real-time messages between friends
                 </p>
               </div>
             ) : (
               <>
-                <div className="px-5 py-3 border-b border-dashed border-zinc-200 dark:border-zinc-800 flex items-center gap-3">
-                  <button
-                    type="button"
-                    aria-label="Back to friends list"
-                    className="md:hidden p-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded"
-                    onClick={() => setSelectedFriend(null)}
-                  >
-                    <ArrowLeft className="h-4 w-4 text-neo-muted" />
-                  </button>
-                  <UserAvatar
-                    username={selectedFriend.username}
-                    avatar={selectedFriend.avatar}
-                    size="md"
-                  />
-                  <div>
-                    <p className="text-sm font-semibold text-neo-primary">
-                      @{selectedFriend.username}
-                    </p>
-                    <Link
-                      to={`/profile/${selectedFriend._id}`}
-                      className="text-xs text-neo-muted hover:text-neo-secondary transition-colors"
+                <div className="px-5 py-3 border-b border-dashed border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      aria-label="Back to friends list"
+                      className="md:hidden p-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded"
+                      onClick={() => setSelectedFriend(null)}
                     >
-                      View profile
-                    </Link>
+                      <ArrowLeft className="h-4 w-4 text-neo-muted" />
+                    </button>
+                    <div className="relative">
+                      <UserAvatar
+                        username={selectedFriend.username}
+                        avatar={selectedFriend.avatar}
+                        size="md"
+                      />
+                      {isSelectedOnline && (
+                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-neo-primary">
+                        @{selectedFriend.username}
+                      </p>
+                      <p className="text-xs text-neo-muted">
+                        {friendTyping
+                          ? "typing..."
+                          : isSelectedOnline
+                          ? "online"
+                          : "offline"}
+                      </p>
+                    </div>
                   </div>
+                  <Link
+                    to={`/profile/${selectedFriend._id}`}
+                    className="text-xs text-neo-muted hover:text-neo-secondary transition-colors underline"
+                  >
+                    View profile
+                  </Link>
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
@@ -256,10 +477,16 @@ export default function Messages() {
                       </p>
                     </div>
                   ) : (
-                    messages.map((msg) => {
+                    messages.map((msg, idx) => {
                       const isOwn =
                         msg.sender === user._id ||
                         msg.sender?._id === user._id;
+                      const isLastOwn =
+                        isOwn &&
+                        idx ===
+                          messages.findLastIndex(
+                            (m) => (m.sender?._id || m.sender) === user._id
+                          );
                       return (
                         <div
                           key={msg._id}
@@ -294,6 +521,7 @@ export default function Messages() {
                                     addSuffix: true,
                                   })
                                 : ""}
+                              {isLastOwn && msg.readAt ? " · Seen" : ""}
                             </p>
                           </div>
                           {isOwn && (
@@ -318,7 +546,7 @@ export default function Messages() {
                     ref={inputRef}
                     type="text"
                     value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
+                    onChange={handleInputChange}
                     placeholder={`Message @${selectedFriend.username}...`}
                     className="flex-1 neo-input px-4 py-2 text-sm text-neo-primary"
                     disabled={isSending}

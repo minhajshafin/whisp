@@ -1,9 +1,12 @@
 import mongoose from "mongoose";
 import Whisper from "../models/whisperModel.js";
 import User from "../models/userModel.js";
+import Notification from "../models/notificationModel.js";
+import { createNotification } from "../services/notificationService.js";
 
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
 const idMatches = (a, b) => a?.toString() === b?.toString();
+const escapeRegex = (val) => val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const getPagination = (req) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -161,11 +164,15 @@ const fetchFriendFeed = async (req, res) => {
   const wantsPagination = Boolean(req.query.page || req.query.limit);
   const { page, limit, skip } = getPagination(req);
   const sortMode = req.query.sort === "top" ? "top" : "new";
+  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+
+  const filter = { user: { $in: allowedUsers } };
+  if (q) {
+    filter.content = { $regex: new RegExp(escapeRegex(q), "i") };
+  }
 
   if (sortMode === "top") {
-    const allFeed = await populateWhisperQuery(
-      Whisper.find({ user: { $in: allowedUsers } })
-    );
+    const allFeed = await populateWhisperQuery(Whisper.find(filter));
     const sorted = allFeed
       .map(enrichWhisper)
       .sort(
@@ -182,10 +189,10 @@ const fetchFriendFeed = async (req, res) => {
 
   const [totalDocs, feed] = await Promise.all([
     wantsPagination
-      ? Whisper.countDocuments({ user: { $in: allowedUsers } })
+      ? Whisper.countDocuments(filter)
       : Promise.resolve(null),
     populateWhisperQuery(
-      Whisper.find({ user: { $in: allowedUsers } })
+      Whisper.find(filter)
         .sort({ createdAt: -1 })
         .skip(wantsPagination ? skip : 0)
         .limit(wantsPagination ? limit : 0)
@@ -381,7 +388,10 @@ export const deleteWhisper = async (req, res) => {
         .json({ message: "Not authorized to delete this whisper" });
     }
 
-    await whisper.deleteOne();
+    await Promise.all([
+      whisper.deleteOne(),
+      Notification.deleteMany({ whisper: whisper._id }),
+    ]);
     return res.status(200).json({ message: "Whisper deleted" });
   } catch (error) {
     console.error(error);
@@ -421,6 +431,16 @@ const handleWhisperVote = async (req, res, voteType) => {
 
     const toggleMsg = applyVoteToggle(whisper, req.user._id, voteType);
     await whisper.save();
+
+    if (toggleMsg === "Liked") {
+      await createNotification({
+        recipientId: whisper.user,
+        actorId: req.user._id,
+        type: "whisper_like",
+        whisperId: whisper._id,
+        message: whisper.content,
+      });
+    }
 
     const likeCount = whisper.likes.length;
     const dislikeCount = whisper.dislikes.length;
@@ -462,8 +482,17 @@ export const addComment = async (req, res) => {
     whisper.comments.push({ user: req.user._id, text });
     await whisper.save();
 
-    const addedComment = whisper.comments[whisper.comments.length - 1];
-    await addedComment.populate("user", "username avatar");
+    const commentIndex = whisper.comments.length - 1;
+    await whisper.populate(`comments.${commentIndex}.user`, "username avatar");
+    const addedComment = whisper.comments[commentIndex];
+
+    await createNotification({
+      recipientId: whisper.user?._id || whisper.user,
+      actorId: req.user._id,
+      type: "comment",
+      whisperId: whisper._id,
+      message: text,
+    });
 
     res.status(201).json({
       message: "Comment added",
@@ -504,8 +533,39 @@ export const replyToComment = async (req, res) => {
     comment.replies.push({ user: req.user._id, text });
     await whisper.save();
 
-    const addedReply = comment.replies[comment.replies.length - 1];
-    await addedReply.populate("user", "username avatar");
+    const commentIdx = whisper.comments.findIndex((c) =>
+      c._id.equals(comment._id)
+    );
+    const replyIdx = comment.replies.length - 1;
+    await whisper.populate(
+      `comments.${commentIdx}.replies.${replyIdx}.user`,
+      "username avatar"
+    );
+    const addedReply = comment.replies[replyIdx];
+
+    const commentOwnerId = comment.user?._id || comment.user;
+    const whisperOwnerId = whisper.user?._id || whisper.user;
+
+    await createNotification({
+      recipientId: commentOwnerId,
+      actorId: req.user._id,
+      type: "reply",
+      whisperId: whisper._id,
+      message: text,
+    });
+
+    if (
+      !idMatches(whisperOwnerId, commentOwnerId) &&
+      !idMatches(whisperOwnerId, req.user._id)
+    ) {
+      await createNotification({
+        recipientId: whisperOwnerId,
+        actorId: req.user._id,
+        type: "reply",
+        whisperId: whisper._id,
+        message: text,
+      });
+    }
 
     res.status(201).json({
       message: "Reply added",
@@ -702,6 +762,16 @@ const handleCommentVote = async (req, res, voteType) => {
     const toggleMsg = applyVoteToggle(comment, req.user._id, voteType);
     await whisper.save();
 
+    if (toggleMsg === "Liked") {
+      await createNotification({
+        recipientId: comment.user,
+        actorId: req.user._id,
+        type: "comment_like",
+        whisperId: whisper._id,
+        message: comment.text,
+      });
+    }
+
     const likes = comment.likes.map((id) => id.toString());
     const dislikes = comment.dislikes.map((id) => id.toString());
     return res.status(200).json({
@@ -743,6 +813,16 @@ const handleReplyVote = async (req, res, voteType) => {
 
     const toggleMsg = applyVoteToggle(reply, req.user._id, voteType);
     await whisper.save();
+
+    if (toggleMsg === "Liked") {
+      await createNotification({
+        recipientId: reply.user,
+        actorId: req.user._id,
+        type: "reply_like",
+        whisperId: whisper._id,
+        message: reply.text,
+      });
+    }
 
     const likes = reply.likes.map((id) => id.toString());
     const dislikes = reply.dislikes.map((id) => id.toString());

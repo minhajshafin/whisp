@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import * as authAPI from "@/api/authAPI";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Card,
   CardContent,
@@ -18,6 +19,10 @@ export default function VerifyEmail() {
   const navigate = useNavigate();
   const [status, setStatus] = useState("loading");
   const [message, setMessage] = useState("");
+
+  const [resendEmail, setResendEmail] = useState("");
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState("");
 
   useEffect(() => {
     let timerId;
@@ -44,6 +49,23 @@ export default function VerifyEmail() {
     };
   }, [token, navigate]);
 
+  const handleResend = async (e) => {
+    e.preventDefault();
+    if (!resendEmail.trim()) return;
+    setResendLoading(true);
+    setResendFeedback("");
+    try {
+      const res = await authAPI.resendVerification(resendEmail.trim());
+      setResendFeedback(res.data.message);
+    } catch (err) {
+      setResendFeedback(
+        err.response?.data?.message || "Failed to resend verification email."
+      );
+    } finally {
+      setResendLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
@@ -51,7 +73,7 @@ export default function VerifyEmail() {
           <CardTitle>Email Verification</CardTitle>
           <CardDescription>Verifying your email address...</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           {status === "loading" && (
             <div className="flex flex-col items-center justify-center py-8">
               <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -73,10 +95,35 @@ export default function VerifyEmail() {
           )}
 
           {status === "error" && (
-            <Alert variant="destructive">
-              <XCircle className="h-4 w-4" />
-              <AlertDescription>{message}</AlertDescription>
-            </Alert>
+            <>
+              <Alert variant="destructive">
+                <XCircle className="h-4 w-4" />
+                <AlertDescription>{message}</AlertDescription>
+              </Alert>
+
+              <form onSubmit={handleResend} className="space-y-2 pt-2">
+                <p className="text-xs text-muted-foreground">
+                  Need a fresh link? Enter your email to resend verification:
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    type="email"
+                    value={resendEmail}
+                    onChange={(e) => setResendEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    required
+                  />
+                  <Button type="submit" size="sm" disabled={resendLoading}>
+                    {resendLoading ? "Sending..." : "Resend"}
+                  </Button>
+                </div>
+                {resendFeedback && (
+                  <p className="text-xs text-muted-foreground">
+                    {resendFeedback}
+                  </p>
+                )}
+              </form>
+            </>
           )}
         </CardContent>
         <CardFooter className="flex flex-col gap-2">
@@ -86,9 +133,14 @@ export default function VerifyEmail() {
             </Button>
           )}
           {status === "error" && (
-            <Button asChild className="w-full" variant="outline">
-              <Link to="/register">Back to Register</Link>
-            </Button>
+            <div className="flex gap-2 w-full">
+              <Button asChild className="flex-1" variant="outline">
+                <Link to="/login">Back to Login</Link>
+              </Button>
+              <Button asChild className="flex-1" variant="outline">
+                <Link to="/register">Register</Link>
+              </Button>
+            </div>
           )}
         </CardFooter>
       </Card>

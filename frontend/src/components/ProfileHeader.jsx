@@ -8,12 +8,12 @@ export default function ProfileHeader({
   profile,
   isOwnProfile,
   onEditProfile,
+  onShowMutualFriends,
 }) {
   return (
     <Card className="mb-6 neo-card-dot">
       <CardContent className="pt-6">
         <div className="flex flex-col md:flex-row gap-6">
-          {/* Avatar */}
           <div className="shrink-0">
             <UserAvatar
               username={profile.username}
@@ -22,7 +22,6 @@ export default function ProfileHeader({
             />
           </div>
 
-          {/* Profile Info */}
           <div className="flex-1">
             <div className="flex items-start justify-between mb-4">
               <div>
@@ -40,7 +39,6 @@ export default function ProfileHeader({
               )}
             </div>
 
-            {/* Stats */}
             <div className="flex flex-wrap gap-6 text-sm text-foreground">
               <div className="flex items-center gap-2">
                 <MessageSquare className="h-4 w-4 text-muted-foreground" />
@@ -57,7 +55,11 @@ export default function ProfileHeader({
                 </span>
               </div>
               {!isOwnProfile && profile.mutualFriendsWithRequester > 0 && (
-                <div className="flex items-center gap-2 text-muted-foreground">
+                <button
+                  type="button"
+                  onClick={onShowMutualFriends}
+                  className="flex items-center gap-2 text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
+                >
                   <Users className="h-4 w-4" />
                   <span>
                     {profile.mutualFriendsWithRequester} mutual{" "}
@@ -65,7 +67,7 @@ export default function ProfileHeader({
                       ? "friend"
                       : "friends"}
                   </span>
-                </div>
+                </button>
               )}
               {profile.createdAt && (
                 <div className="flex items-center gap-2 text-muted-foreground">

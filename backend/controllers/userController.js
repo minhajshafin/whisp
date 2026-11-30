@@ -3,7 +3,9 @@ import jwt from "jsonwebtoken";
 import User from "../models/userModel.js";
 import Whisper from "../models/whisperModel.js";
 import Message from "../models/messageModel.js";
+import Notification from "../models/notificationModel.js";
 import TokenBlacklist from "../models/tokenBlacklistModel.js";
+import { disconnectUserSockets } from "../services/socketService.js";
 
 const escapeRegex = (val) => val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
@@ -364,6 +366,7 @@ export const changePassword = async (req, res) => {
 
     user.password = newPassword;
     await user.save();
+    disconnectUserSockets(user._id);
 
     try {
       const authHeader = req.headers.authorization || "";
@@ -407,6 +410,9 @@ export const deleteMe = async (req, res) => {
       User.updateMany({ blocked: userId }, { $pull: { blocked: userId } }),
       Whisper.deleteMany({ user: userId }),
       Message.deleteMany({ $or: [{ sender: userId }, { receiver: userId }] }),
+      Notification.deleteMany({
+        $or: [{ recipient: userId }, { actor: userId }],
+      }),
       Whisper.updateMany(
         {},
         {
@@ -435,6 +441,7 @@ export const deleteMe = async (req, res) => {
     ]);
 
     await User.findByIdAndDelete(userId);
+    disconnectUserSockets(userId);
 
     // Blacklist current token so it cannot be reused
     try {

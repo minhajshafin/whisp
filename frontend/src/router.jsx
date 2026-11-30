@@ -2,6 +2,7 @@ import { createBrowserRouter } from "react-router-dom";
 import PublicLayout from "@/layouts/PublicLayout";
 import MainLayout from "@/layouts/MainLayout";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import GuestOnlyRoute from "@/components/GuestOnlyRoute";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import VerifyEmail from "@/pages/auth/VerifyEmail";
@@ -20,11 +21,39 @@ const router = createBrowserRouter([
   {
     element: <PublicLayout />,
     children: [
-      { path: "/login", element: <Login /> },
-      { path: "/register", element: <Register /> },
+      {
+        path: "/login",
+        element: (
+          <GuestOnlyRoute>
+            <Login />
+          </GuestOnlyRoute>
+        ),
+      },
+      {
+        path: "/register",
+        element: (
+          <GuestOnlyRoute>
+            <Register />
+          </GuestOnlyRoute>
+        ),
+      },
       { path: "/verify-email/:token", element: <VerifyEmail /> },
-      { path: "/forgot-password", element: <ForgotPassword /> },
-      { path: "/reset-password/:token", element: <ResetPassword /> },
+      {
+        path: "/forgot-password",
+        element: (
+          <GuestOnlyRoute>
+            <ForgotPassword />
+          </GuestOnlyRoute>
+        ),
+      },
+      {
+        path: "/reset-password/:token",
+        element: (
+          <GuestOnlyRoute>
+            <ResetPassword />
+          </GuestOnlyRoute>
+        ),
+      },
     ],
   },
 
