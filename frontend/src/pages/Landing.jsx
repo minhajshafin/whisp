@@ -1,429 +1,908 @@
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
+import Lenis from "lenis";
+import {
+  ArrowRight,
+  ArrowUp,
+  Bell,
+  CheckCheck,
+  Heart,
+  Lock,
+  MessageSquare,
+  RotateCcw,
+  Send,
+  ThumbsUp,
+  Type,
+  Users,
+} from "lucide-react";
+import {
+  WhispLogoMark,
+  StickerStarburst,
+  StickerPaperPlane,
+  StickerSpeechZap,
+  StickerCircleSeal,
+} from "@/components/landing/LandingArtwork";
+import CirclePlayground from "@/components/landing/CirclePlayground";
+import ThemeLabSection from "@/components/landing/ThemeLabSection";
 import "./Landing.css";
 
-const SAMPLE_WHISP = "cold brew is just coffee that respects your time.";
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-function useReveal() {
-  const ref = useRef(null);
-  const [visible, setVisible] = useState(() => {
-    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
-      return true;
-    }
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  });
-
-  useEffect(() => {
-    if (visible) return;
-    const node = ref.current;
-    if (!node) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setVisible(true);
-            observer.disconnect();
-            break;
-          }
-        }
-      },
-      { threshold: 0.15 }
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [visible]);
-
-  return [ref, visible];
-}
-
-function RevealBlock({ children, className = "" }) {
-  const [ref, visible] = useReveal();
-  return (
-    <div
-      ref={ref}
-      className={`reveal-item ${visible ? "" : "is-pending"} ${className}`}
-    >
-      {children}
-    </div>
-  );
-}
+const BENTO_FEATURES = [
+  {
+    id: "text-only",
+    num: "01",
+    title: "Short & sweet. Just words.",
+    desc: "No noisy videos, no endless photo reels, no pressure to look picture-perfect. Just quick thoughts that take seconds to read.",
+    tone: "bento-mint bento-span-2",
+    icon: Type,
+  },
+  {
+    id: "friends-only",
+    num: "02",
+    title: "Strictly your circle.",
+    desc: "Only friends you add can see your posts or reply. No random strangers, no awkward lurking, no public spotlight.",
+    tone: "bento-sky bento-span-2",
+    icon: Lock,
+  },
+  {
+    id: "votes",
+    num: "03",
+    title: "Vote on hot takes",
+    desc: "Give a thumbs-up to great takes, vote down the chaotic ones, and browse by newest or top whenever you feel like it.",
+    tone: "bento-butter",
+    icon: ThumbsUp,
+  },
+  {
+    id: "threads",
+    num: "04",
+    title: "Actual conversations",
+    desc: "Reply right inside a thread without losing track of who answered what.",
+    tone: "bento-lavender",
+    icon: Users,
+  },
+  {
+    id: "realtime",
+    num: "05",
+    title: "Private chats that feel alive",
+    desc: "Message friends one-on-one in real time, see who is around, catch live typing, and know when they have read it.",
+    tone: "bento-ink bento-span-2",
+    icon: MessageSquare,
+  },
+];
 
 export default function Landing() {
-  const [motionPaused, setMotionPaused] = useState(false);
+  const [dmReplySent, setDmReplySent] = useState(false);
+  const [heroLiked, setHeroLiked] = useState(false);
+  const [activeRoom, setActiveRoom] = useState("");
 
-  // Compose typing demo state
-  const [composeRef, composeVisible] = useReveal();
-  const [typedLength, setTypedLength] = useState(() => {
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return SAMPLE_WHISP.length;
-    }
-    return 0;
-  });
-  const [postedDone, setPostedDone] = useState(() => {
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return true;
-    }
-    return false;
-  });
+  const rootRef = useRef(null);
+  const progressBarRef = useRef(null);
+  const lenisRef = useRef(null);
+  const heroStageRef = useRef(null);
 
-  // Heart interactive demo state
-  const [liked, setLiked] = useState(false);
-  const [likeCount, setLikeCount] = useState(12);
-
-  // Dark/light preview toggle
-  const [previewDark, setPreviewDark] = useState(true);
-
+  // Lenis smooth scroll + GSAP ScrollTrigger sync (respecting prefers-reduced-motion)
   useEffect(() => {
-    if (!composeVisible || postedDone) return;
+    if (typeof window === "undefined") return;
+    const prefersNoMotion = window.matchMedia(
+      "(prefers-reduced-motion: no-preference)"
+    ).matches;
+    if (!prefersNoMotion) return;
 
-    const timer = setInterval(() => {
-      setTypedLength((prev) => {
-        if (prev >= SAMPLE_WHISP.length) {
-          clearInterval(timer);
-          setPostedDone(true);
-          return prev;
-        }
-        return prev + 1;
-      });
-    }, 45);
-
-    return () => clearInterval(timer);
-  }, [composeVisible, postedDone]);
-
-  const replayTyping = () => {
-    setPostedDone(false);
-    setTypedLength(0);
-  };
-
-  const toggleHeart = () => {
-    setLiked((prev) => {
-      const next = !prev;
-      setLikeCount((c) => (next ? c + 1 : c - 1));
-      return next;
+    const lenis = new Lenis({
+      lerp: 0.1,
+      smoothWheel: true,
     });
+    lenisRef.current = lenis;
+
+    lenis.on("scroll", ScrollTrigger.update);
+
+    const tick = (time) => {
+      lenis.raf(time * 1000);
+    };
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+
+    return () => {
+      gsap.ticker.remove(tick);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
+
+  // Fallback scroll progress bar listener only when CSS scroll() timeline is unsupported
+  useEffect(() => {
+    const prefersNoMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    if (!prefersNoMotion) return;
+
+    const supportsScrollTimeline =
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("animation-timeline", "scroll()");
+    if (supportsScrollTimeline) return;
+
+    let rafId = 0;
+    const updateProgress = () => {
+      rafId = 0;
+      const bar = progressBarRef.current;
+      if (!bar) return;
+      const scrollable =
+        document.documentElement.scrollHeight - window.innerHeight;
+      const ratio =
+        scrollable > 0
+          ? Math.min(1, Math.max(0, window.scrollY / scrollable))
+          : 0;
+      bar.style.transform = `scaleX(${ratio})`;
+    };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateProgress);
+      }
+    };
+
+    updateProgress();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  // GSAP Entrance Choreography & Section Transitions
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      // Active room pill tracking regardless of motion preference
+      const roomIds = ["features", "playground", "realtime", "theme-lab"];
+      roomIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        ScrollTrigger.create({
+          trigger: el,
+          start: "top 48%",
+          end: "bottom 48%",
+          onEnter: () => setActiveRoom(id),
+          onEnterBack: () => setActiveRoom(id),
+        });
+      });
+
+      ScrollTrigger.create({
+        trigger: ".room-hero",
+        start: "top 40%",
+        end: "bottom 40%",
+        onEnter: () => setActiveRoom(""),
+        onEnterBack: () => setActiveRoom(""),
+      });
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        // 1. Hero Entrance Choreography
+        const heroTl = gsap.timeline({
+          defaults: { ease: "expo.out" },
+        });
+
+        heroTl
+          .from(".eyebrow-chip", {
+            y: -18,
+            opacity: 0,
+            rotation: -6,
+            duration: 0.55,
+            stagger: 0.07,
+          })
+          .from(
+            ".hero-line-inner",
+            {
+              yPercent: 115,
+              duration: 0.85,
+              stagger: 0.1,
+            },
+            "-=0.32"
+          )
+          .from(
+            ".hero-word-block",
+            {
+              scale: 0.72,
+              y: 28,
+              opacity: 0,
+              rotation: (i) => (i === 0 ? -8 : 8),
+              duration: 0.7,
+              ease: "back.out(1.7)",
+              stagger: 0.1,
+            },
+            "-=0.5"
+          )
+          .from(
+            ".hero-sub, .hero-cta-row",
+            {
+              y: 22,
+              opacity: 0,
+              duration: 0.65,
+              stagger: 0.08,
+            },
+            "-=0.45"
+          )
+          .from(
+            ".hero-back-card, .hero-main-card, .live-typing-chip",
+            {
+              y: 46,
+              opacity: 0,
+              scale: 0.92,
+              duration: 0.75,
+              stagger: 0.1,
+              ease: "back.out(1.4)",
+            },
+            "-=0.55"
+          )
+          .from(
+            ".hero-sticker",
+            {
+              scale: 0,
+              rotation: -25,
+              opacity: 0,
+              duration: 0.65,
+              stagger: 0.08,
+              ease: "back.out(2)",
+            },
+            "-=0.5"
+          );
+
+        // 2. Room 2: Bento Section — Masked Head + Staggered Card-Slap Transition
+        gsap.from(".room-bento .room-head-split > *", {
+          y: 36,
+          opacity: 0,
+          duration: 0.75,
+          stagger: 0.12,
+          ease: "expo.out",
+          scrollTrigger: {
+            trigger: ".room-bento",
+            start: "top 78%",
+            once: true,
+          },
+        });
+
+        gsap.from(".bento-card", {
+          y: 64,
+          x: (i) => (i % 2 === 0 ? -22 : 22),
+          rotation: (i) => (i % 2 === 0 ? -3.2 : 3.2),
+          scale: 0.94,
+          opacity: 0,
+          duration: 0.75,
+          stagger: 0.09,
+          ease: "expo.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: ".bento-grid",
+            start: "top 80%",
+            once: true,
+          },
+        });
+
+        // 4. Room 3: Playground Split Entrance
+        gsap.from(".playground-composer-col", {
+          x: -36,
+          opacity: 0,
+          rotation: -1.5,
+          duration: 0.8,
+          ease: "expo.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: ".room-playground",
+            start: "top 75%",
+            once: true,
+          },
+        });
+
+        gsap.from(".playground-feed-col .whisp-card", {
+          y: 44,
+          opacity: 0,
+          scale: 0.96,
+          duration: 0.65,
+          stagger: 0.1,
+          ease: "expo.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: ".playground-feed-col",
+            start: "top 78%",
+            once: true,
+          },
+        });
+
+        // 5. Room 4: Realtime DMs — Geometric Clip-Path Shutter Wipe + Parallax Overlap Card
+        gsap.from(".realtime-copy > *", {
+          y: 32,
+          opacity: 0,
+          duration: 0.7,
+          stagger: 0.1,
+          ease: "expo.out",
+          scrollTrigger: {
+            trigger: ".room-realtime",
+            start: "top 76%",
+            once: true,
+          },
+        });
+
+        gsap.fromTo(
+          ".dm-window-wipe",
+          { clipPath: "inset(0% 100% 0% 0% round 24px)" },
+          {
+            clipPath: "inset(0% 0% 0% 0% round 24px)",
+            duration: 0.9,
+            ease: "power4.inOut",
+            clearProps: "clipPath",
+            scrollTrigger: {
+              trigger: ".realtime-stage",
+              start: "top 78%",
+              once: true,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          ".notif-overlap-card",
+          { y: 38, rotation: -3 },
+          {
+            y: -16,
+            rotation: -1.2,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".room-realtime",
+              start: "top bottom",
+              end: "bottom top",
+              scrub: 0.7,
+            },
+          }
+        );
+
+        // 6. Room 5: Theme Lab — Scrubbed Portal Expansion
+        gsap.from(".theme-lab-card", {
+          scale: 0.9,
+          y: 52,
+          ease: "power2.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: ".room-theme-lab",
+            start: "top 85%",
+            end: "top 38%",
+            scrub: 0.7,
+          },
+        });
+
+        // 7. Room 6: Final Poster CTA — Card-Slap Drop + Rotating Sticker Seals
+        gsap.from(".final-poster-card", {
+          y: 68,
+          rotation: -2.2,
+          scale: 0.94,
+          opacity: 0,
+          duration: 0.85,
+          ease: "back.out(1.4)",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: ".room-final",
+            start: "top 80%",
+            once: true,
+          },
+        });
+
+        gsap.to(".final-sticker-left", {
+          rotation: -42,
+          y: -18,
+          ease: "none",
+          scrollTrigger: {
+            trigger: ".room-final",
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 0.8,
+          },
+        });
+
+        gsap.to(".final-sticker-right", {
+          rotation: 48,
+          y: 16,
+          ease: "none",
+          scrollTrigger: {
+            trigger: ".room-final",
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 0.8,
+          },
+        });
+      });
+
+      // Desktop pointer parallax on hero collage
+      mm.add(
+        "(prefers-reduced-motion: no-preference) and (pointer: fine)",
+        () => {
+          const stage = heroStageRef.current;
+          if (!stage) return;
+
+          const layers = Array.from(
+            stage.querySelectorAll("[data-parallax-depth]")
+          );
+          const setters = layers.map((el) => ({
+            depth: Number(el.getAttribute("data-parallax-depth") || "12"),
+            xTo: gsap.quickTo(el, "x", { duration: 0.55, ease: "power3.out" }),
+            yTo: gsap.quickTo(el, "y", { duration: 0.55, ease: "power3.out" }),
+          }));
+
+          const onMove = (e) => {
+            const rect = stage.getBoundingClientRect();
+            const nx = (e.clientX - rect.left) / rect.width - 0.5;
+            const ny = (e.clientY - rect.top) / rect.height - 0.5;
+            setters.forEach(({ depth, xTo, yTo }) => {
+              xTo(nx * depth);
+              yTo(ny * depth);
+            });
+          };
+
+          const onLeave = () => {
+            setters.forEach(({ xTo, yTo }) => {
+              xTo(0);
+              yTo(0);
+            });
+          };
+
+          stage.addEventListener("pointermove", onMove);
+          stage.addEventListener("pointerleave", onLeave);
+          return () => {
+            stage.removeEventListener("pointermove", onMove);
+            stage.removeEventListener("pointerleave", onLeave);
+          };
+        }
+      );
+
+      return () => mm.revert();
+    },
+    { scope: rootRef }
+  );
+
+  const handleAnchorClick = (e, targetId) => {
+    const lenis = lenisRef.current;
+    if (!lenis) return;
+    e.preventDefault();
+    lenis.scrollTo(targetId, { offset: -72 });
   };
 
   return (
-    <div className={`whisp-landing ${motionPaused ? "is-motion-paused" : ""}`}>
-      <header>
-        <div className="marquee-bar">
-          <div className="marquee-viewport" aria-hidden="true">
-            <div className="marquee-track">
-              <span>✦ NO ALGORITHM</span>
-              <span>✦ NO ADS</span>
-              <span>✦ FRIENDS ONLY</span>
-              <span>✦ JUST TEXT &amp; VIBES</span>
-              <span>✦ NO DOOMSCROLL DESIGNED BY A GROWTH TEAM</span>
-              <span>✦ NO ALGORITHM</span>
-              <span>✦ NO ADS</span>
-              <span>✦ FRIENDS ONLY</span>
-              <span>✦ JUST TEXT &amp; VIBES</span>
-              <span>✦ NO DOOMSCROLL DESIGNED BY A GROWTH TEAM</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="motion-toggle"
-            onClick={() => setMotionPaused((p) => !p)}
-          >
-            {motionPaused ? "Play" : "Pause"}
-          </button>
-        </div>
+    <div ref={rootRef} id="top" className="whisp-landing">
+      <a href="#main-content" className="skip-link visually-hidden">
+        Skip to main content
+      </a>
 
-        <nav className="landing-topbar" aria-label="Landing">
-          <Link to="/" className="landing-brand">
-            <span aria-hidden="true">🕊️</span>
-            <span>WHISP</span>
-          </Link>
-          <div className="landing-nav-actions">
-            <Link to="/login" className="nav-link-btn">
-              Sign in
+      <div
+        ref={progressBarRef}
+        className="scroll-progress-bar"
+        aria-hidden="true"
+      />
+
+      {/* HEADER: Sticky Navigation */}
+      <header className="landing-header">
+        <div className="landing-nav-shell">
+          <nav className="landing-topbar" aria-label="Landing">
+            <Link to="/" className="landing-brand">
+              <WhispLogoMark />
+              <span>WHISP</span>
             </Link>
-            <Link to="/register" className="nav-link-btn primary">
-              Join
-            </Link>
-          </div>
-        </nav>
+
+            <div className="landing-anchor-links">
+              <a
+                href="#features"
+                className={`anchor-pill ${
+                  activeRoom === "features" ? "is-active" : ""
+                }`}
+                onClick={(e) => handleAnchorClick(e, "#features")}
+              >
+                Why Whisp
+              </a>
+              <a
+                href="#playground"
+                className={`anchor-pill ${
+                  activeRoom === "playground" ? "is-active" : ""
+                }`}
+                onClick={(e) => handleAnchorClick(e, "#playground")}
+              >
+                Try it
+              </a>
+              <a
+                href="#realtime"
+                className={`anchor-pill ${
+                  activeRoom === "realtime" ? "is-active" : ""
+                }`}
+                onClick={(e) => handleAnchorClick(e, "#realtime")}
+              >
+                Chats
+              </a>
+              <a
+                href="#theme-lab"
+                className={`anchor-pill ${
+                  activeRoom === "theme-lab" ? "is-active" : ""
+                }`}
+                onClick={(e) => handleAnchorClick(e, "#theme-lab")}
+              >
+                Themes
+              </a>
+            </div>
+
+            <div className="landing-nav-actions">
+              <Link to="/login" className="brutal-btn btn-cream">
+                Sign in
+              </Link>
+              <Link to="/register" className="brutal-btn btn-mint">
+                Join circle
+              </Link>
+            </div>
+          </nav>
+        </div>
       </header>
 
       <main>
-        {/* HERO */}
-        <section className="landing-hero">
-          <span className="sticker" aria-hidden="true" style={{ top: "14%", left: "10%" }}>
-            💌
-          </span>
-          <span className="sticker alt" aria-hidden="true" style={{ top: "20%", right: "12%" }}>
-            ✨
-          </span>
-          <span className="sticker" aria-hidden="true" style={{ bottom: "24%", left: "8%" }}>
-            🕊️
-          </span>
-          <span className="sticker alt" aria-hidden="true" style={{ bottom: "16%", right: "9%" }}>
-            💬
-          </span>
-          <span className="sticker" aria-hidden="true" style={{ top: "50%", left: "4%" }}>
-            ☁️
-          </span>
-          <span className="sticker alt" aria-hidden="true" style={{ top: "60%", right: "5%" }}>
-            💫
-          </span>
-
-          <h1 className="hero-title">WHISP</h1>
-          <p className="hero-tag">
-            a tiny, cozy microblog where short thoughts &amp; hot takes float by
-            — just your inner circle, no drama{" "}
-            <span aria-hidden="true">🕊️</span>
-          </p>
-          <div className="hero-cta-row">
-            <Link className="hero-cta" to="/register">
-              start whispering →
-            </Link>
-            <Link className="hero-cta secondary" to="/login">
-              sign in
-            </Link>
-          </div>
-          <div className="scroll-hint" aria-hidden="true">
-            SCROLL, DON&apos;T DOOMSCROLL ↓
-          </div>
-        </section>
-
-        {/* INTRO */}
-        <section>
-          <RevealBlock className="landing-wrap">
-            <span className="kicker">so... what is it</span>
-            <h2 className="sec-title">The internet, before it got weird</h2>
-            <p className="sec-body">
-              Whisp is what happens when a microblog decides to log off the
-              outrage cycle. Post a short text whisper, see what your actual
-              friends are whispering back, vote on hot takes, or chat in DMs —
-              no followers race, no engagement algorithm.
-            </p>
-          </RevealBlock>
-        </section>
-
-        <div className="satire">
-          <p>
-            &quot;remember when apps didn&apos;t need a{" "}
-            <span className="hi">quarterly roadmap</span> to justify their
-            existence?&quot;
-            <br />— someone, probably, before Whisp existed
-          </p>
-        </div>
-
-        {/* FEATURE: COMPOSE */}
-        <section className="sec-compose">
-          <div className="landing-wrap" ref={composeRef}>
-            <RevealBlock>
-              <span className="kicker">feature 01</span>
-              <h2 className="sec-title">Whisper it to your circle</h2>
-              <p className="sec-body">
-                Type a short thought in plain text. Hit post. Watch it land in
-                your friends&apos; timeline like a paper airplane that actually
-                reaches the right people.
-              </p>
-
-              <div className="compose-card">
-                <div className="compose-top">
-                  <div className="landing-avatar" aria-hidden="true">
-                    🐣
-                  </div>
-                  <div>
-                    <strong>you</strong>
-                    <br />
-                    <span style={{ fontSize: "11px", opacity: 0.7 }}>
-                      about to overshare
-                    </span>
-                  </div>
+        {/* ROOM 1: ELECTRIC COLORFUL NEO-BRUTALIST HERO */}
+        <section className="room-hero">
+          <div className="hero-grid">
+            <div className="hero-copy-col">
+              <div className="hero-copy-inner">
+                <div className="hero-eyebrow-row">
+                  <span className="eyebrow-chip chip-mint">FRIENDS ONLY</span>
+                  <span className="eyebrow-chip chip-coral">NO ALGORITHM</span>
+                  <span className="eyebrow-chip chip-butter">TEXT FIRST</span>
                 </div>
-                <div className="compose-text">
-                  {SAMPLE_WHISP.slice(0, typedLength)}
-                  {!postedDone && (
-                    <span className="caret" aria-hidden="true">
-                      &nbsp;
-                    </span>
-                  )}
-                </div>
-                <div className="compose-actions">
-                  <span style={{ fontSize: "11px", opacity: 0.7 }}>
-                    280 chars, pure text
+
+                <h1 id="main-content" tabIndex={-1} className="hero-title">
+                  <span className="hero-line-clip">
+                    <span className="hero-line-inner">TINY THOUGHTS.</span>
                   </span>
-                  <button
-                    type="button"
-                    className="whisp-btn"
-                    onClick={replayTyping}
+                  <span className="hero-sticker-words">
+                    <span className="hero-word-block block-lime">LOUD</span>
+                    <span className="hero-word-block block-gold">CIRCLE.</span>
+                  </span>
+                </h1>
+
+                <p className="hero-sub">
+                  A cozy, text-only hangout for quick thoughts, hot takes, and
+                  private chats — shared only with friends you actually know.
+                </p>
+
+                <div className="hero-cta-row">
+                  <Link to="/register" className="brutal-btn btn-lg btn-coral">
+                    <span>Start whispering</span>
+                    <ArrowRight size={19} aria-hidden="true" />
+                  </Link>
+                  <a
+                    href="#playground"
+                    className="brutal-btn btn-lg btn-butter"
+                    onClick={(e) => handleAnchorClick(e, "#playground")}
                   >
-                    {postedDone ? "replay" : "whisp it"}
-                  </button>
+                    <span>Try live demo</span>
+                  </a>
                 </div>
-                {postedDone && (
-                  <div className="posted-flag">
-                    posted ✓ zero regrets (so far)
-                  </div>
-                )}
               </div>
-            </RevealBlock>
+            </div>
+
+            <div ref={heroStageRef} className="hero-stage-col">
+              <div className="hero-collage">
+                <div
+                  className="hero-sticker hero-sticker-starburst"
+                  data-parallax-depth="24"
+                >
+                  <StickerStarburst
+                    className="sticker-svg"
+                    label="NO"
+                    sublabel="ADS!"
+                    fill="var(--mint)"
+                  />
+                </div>
+
+                <div
+                  className="hero-sticker hero-sticker-zap"
+                  data-parallax-depth="-18"
+                >
+                  <StickerSpeechZap
+                    className="sticker-svg"
+                    fill="var(--butter)"
+                    boltFill="var(--coral)"
+                  />
+                </div>
+
+                <div
+                  className="hero-sticker hero-sticker-seal"
+                  data-parallax-depth="-14"
+                >
+                  <StickerCircleSeal
+                    className="sticker-svg"
+                    topText="TEXT"
+                    bottomText="ONLY ✦"
+                    fill="var(--coral)"
+                  />
+                </div>
+
+                <div
+                  className="hero-sticker hero-sticker-plane"
+                  data-parallax-depth="18"
+                >
+                  <StickerPaperPlane className="sticker-svg" />
+                </div>
+
+                <div className="hero-back-card" data-parallax-depth="-8">
+                  <div className="hero-card-meta">
+                    <span className="mono-handle">@rafi</span>
+                    <span className="mono-sub">4m ago</span>
+                  </div>
+                  <p className="hero-card-quote">
+                    &quot;remember when hanging out online didn&apos;t feel like
+                    walking through a noisy mall?&quot;
+                  </p>
+                </div>
+
+                <div className="hero-main-card" data-parallax-depth="10">
+                  <div className="hero-card-meta">
+                    <span className="hero-author-badge">
+                      <span className="hero-avatar-dot" aria-hidden="true" />
+                      <span className="mono-handle">@mia_makes_tea</span>
+                    </span>
+                    <span className="mono-sub">just now</span>
+                  </div>
+                  <p className="hero-card-quote">
+                    iced coffee is just coffee that respects your morning
+                    schedule. argue with the wall.
+                  </p>
+                  <div className="hero-card-pills">
+                    <button
+                      type="button"
+                      className={`zine-pill pill-like ${
+                        heroLiked ? "is-liked" : "pill-mint"
+                      }`}
+                      aria-pressed={heroLiked}
+                      onClick={() => setHeroLiked((v) => !v)}
+                    >
+                      <Heart
+                        size={13}
+                        fill={heroLiked ? "currentColor" : "none"}
+                        aria-hidden="true"
+                      />
+                      <span>+{heroLiked ? 15 : 14} likes</span>
+                    </button>
+                    <span className="zine-pill pill-butter">3 replies</span>
+                    <span className="zine-pill pill-lavender">
+                      friends only
+                    </span>
+                  </div>
+                </div>
+
+                <div className="live-typing-chip" data-parallax-depth="14">
+                  <span className="live-pulse-dot" aria-hidden="true" />
+                  <span>@nafeesa is typing...</span>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
-        <div className="satire">
-          <p>
-            a website where posting doesn&apos;t require{" "}
-            <span className="hi">a personal brand strategy</span>.
-            groundbreaking, we know.
-          </p>
-        </div>
-
-        {/* FEATURE: FRIENDS FEED */}
-        <section className="sec-explore">
-          <RevealBlock className="landing-wrap">
-            <span className="kicker">feature 02</span>
-            <h2 className="sec-title">Just your friends&apos; chaos</h2>
-            <p className="sec-body">
-              A strictly friend-only timeline — no random strangers, no viral
-              chasing, just the people whose 3am thoughts are somehow more
-              coherent than yours.
-            </p>
-
-            <div className="feed">
-              <div className="feed-card">
-                <div className="feed-head">
-                  <span className="dot" aria-hidden="true" /> @mia_makes_tea ·
-                  2m
+        {/* ROOM 2: COLOR-BLOCKED BENTO SPEC GRID */}
+        <section id="features" className="room-bento">
+          <div className="room-container">
+            <div className="room-head-split">
+              <div>
+                <div className="kicker-tag kicker-coral">
+                  01 · WHAT IT ACTUALLY DOES
                 </div>
-                just microwaved tea. i am become chaos, destroyer of etiquette.
+                <h2 className="sec-title">
+                  The internet, before it got weird
+                </h2>
               </div>
-              <div className="feed-card">
-                <div className="feed-head">
-                  <span
-                    className="dot"
-                    aria-hidden="true"
-                    style={{ background: "var(--blue)" }}
-                  />{" "}
-                  @rafi.codes · 9m
+              <p
+                className="sec-body text-ink-soft"
+                style={{ marginBlockStart: 0 }}
+              >
+                Everything inside Whisp exists for hanging out with your real
+                friends — nothing here exists to chase clicks or stranger drama.
+              </p>
+            </div>
+
+            <div className="bento-grid">
+              {BENTO_FEATURES.map((feat) => {
+                const Icon = feat.icon;
+                return (
+                  <article
+                    key={feat.id}
+                    className={`bento-card ${feat.tone}`}
+                  >
+                    <div className="bento-top-row">
+                      <span className="bento-num">{feat.num}</span>
+                      <span className="bento-icon-box" aria-hidden="true">
+                        <Icon size={20} strokeWidth={2.5} />
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="bento-title">{feat.title}</h3>
+                      <p className="bento-desc">{feat.desc}</p>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* SAWTOOTH GEOMETRIC SECTION TRANSITION */}
+        <div className="sawtooth-seam" aria-hidden="true" />
+
+        {/* ROOM 3: INTERACTIVE CIRCLE PLAYGROUND */}
+        <section id="playground" className="room-playground">
+          <div className="room-container">
+            <CirclePlayground />
+          </div>
+        </section>
+
+        {/* ROOM 4: BROKEN-GRID PRIVATE CHATS & NOTIFICATIONS */}
+        <section id="realtime" className="room-realtime">
+          <div className="room-container realtime-broken-grid">
+            <div className="realtime-copy">
+              <div className="kicker-tag kicker-butter">03 · PRIVATE CHATS</div>
+              <h2 className="sec-title">
+                Catch up with your circle in real time
+              </h2>
+              <p className="sec-body text-ink-soft">
+                See who&apos;s online right now, watch friends type back in the
+                moment, and get clean <strong>Seen</strong> receipts — without
+                noisy group-chat overload.
+              </p>
+            </div>
+
+            <div className="realtime-stage">
+              <div className="dm-window-wipe">
+                <div className="dm-window">
+                  <div className="dm-window-bar">
+                    <div className="dm-peer">
+                      <span className="dm-online-dot" aria-hidden="true" />
+                      <span className="mono-handle">@rafi</span>
+                    </div>
+                    <span className="dm-status-badge">ONLINE NOW</span>
+                  </div>
+
+                  <div className="dm-thread" aria-live="polite">
+                    <div className="dm-bubble is-incoming">
+                      yo your iced coffee take already has 14 upvotes lol. ramen
+                      after work?
+                    </div>
+
+                    {!dmReplySent ? (
+                      <div className="dm-typing-row">
+                        <span className="typing-dots" aria-hidden="true">
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                        <span>@rafi is typing...</span>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="dm-bubble is-outgoing">
+                          omw right now — saving a booth for the circle ☕
+                        </div>
+                        <div className="dm-receipt">
+                          <CheckCheck
+                            size={14}
+                            aria-hidden="true"
+                            style={{
+                              display: "inline",
+                              verticalAlign: "text-bottom",
+                              marginRight: "4px",
+                            }}
+                          />
+                          Seen just now
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="dm-controls">
+                    <span className="mono-sub">Private chat · friends only</span>
+                    {!dmReplySent ? (
+                      <button
+                        type="button"
+                        className="brutal-btn btn-mint"
+                        onClick={() => setDmReplySent(true)}
+                      >
+                        <Send size={14} aria-hidden="true" />
+                        <span>Send quick reply</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="brutal-btn btn-sky"
+                        onClick={() => setDmReplySent(false)}
+                      >
+                        <RotateCcw size={14} aria-hidden="true" />
+                        <span>Replay typing</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-                deployed on friday. living life on hard mode.
               </div>
-              <div className="feed-card">
-                <div className="feed-head">
-                  <span
-                    className="dot"
-                    aria-hidden="true"
-                    style={{ background: "var(--green)" }}
-                  />{" "}
-                  @nafeesa · 14m
+
+              <div className="notif-overlap-card">
+                <Bell size={18} strokeWidth={2.5} aria-hidden="true" />
+                <div>
+                  <div className="mono-handle">@mia_makes_tea</div>
+                  <div className="mono-sub">liked your whisper · 12s ago</div>
                 </div>
-                whisp is the only app without ads screaming at me today.
-                suspicious. love it.
               </div>
             </div>
-          </RevealBlock>
+          </div>
         </section>
 
-        <div className="satire">
-          <p>
-            a microblog with <span className="hi">no trending tab</span>{" "}
-            screaming at you about a celebrity feud you didn&apos;t ask about
-          </p>
-        </div>
+        {/* ROOM 5: INTERACTIVE THEME LAB */}
+        <section id="theme-lab" className="room-theme-lab">
+          <div className="room-container">
+            <ThemeLabSection />
+          </div>
+        </section>
 
-        {/* FEATURE: SOCIAL */}
-        <section className="sec-social">
-          <RevealBlock className="landing-wrap">
-            <span className="kicker">feature 03</span>
-            <h2 className="sec-title">Vote. Reply. Message.</h2>
-            <p className="sec-body">
-              Reddit-style points, nested replies, and real-time DMs exist
-              because hanging out with your circle is fun — not because a
-              dashboard somewhere needs engagement metrics.
-            </p>
+        {/* ROOM 6: POSTER FINAL CTA */}
+        <section className="room-final">
+          <div className="final-poster-wrap">
+            <StickerStarburst
+              className="final-sticker final-sticker-left"
+              label="FREE"
+              sublabel="FOREVER"
+              fill="var(--mint)"
+            />
+            <StickerCircleSeal
+              className="final-sticker final-sticker-right"
+              topText="JOIN"
+              bottomText="WHISP ✦"
+              fill="var(--sky)"
+            />
 
-            <div className="social-card">
-              <div className="feed-head">
-                <span
-                  className="dot"
-                  aria-hidden="true"
-                  style={{ background: "var(--purple)" }}
-                />{" "}
-                @you · just now
-              </div>
-              cold brew is just coffee that respects your time.
-              <div className="social-row">
-                <button
-                  type="button"
-                  className="heart-btn"
-                  aria-pressed={liked}
-                  onClick={toggleHeart}
-                >
-                  <span aria-hidden="true">{liked ? "❤️" : "🤍"}</span>
-                  <span>{likeCount} points</span>
-                </button>
-                <span className="bubble">&quot;literally so real&quot;</span>
+            <div className="final-poster-card">
+              <div className="kicker-tag kicker-sky">READY WHEN YOU ARE</div>
+              <h2 className="final-title">
+                Log off the noise. Whisp your friends.
+              </h2>
+              <p className="final-sub">
+                Create your account, add your real circle, and share your first
+                thought in under a minute.
+              </p>
+              <div className="final-cta-row">
+                <Link to="/register" className="brutal-btn btn-lg btn-coral">
+                  <span>Create your account</span>
+                  <ArrowRight size={19} aria-hidden="true" />
+                </Link>
+                <Link to="/login" className="brutal-btn btn-lg btn-mint">
+                  <span>Sign in</span>
+                </Link>
               </div>
             </div>
-          </RevealBlock>
-        </section>
-
-        <div className="satire">
-          <p>
-            your worth is{" "}
-            <span className="hi">not measured by a follower count</span>. good
-            news: we don&apos;t even have followers.
-          </p>
-        </div>
-
-        {/* DARK MODE PREVIEW */}
-        <section className={`sec-dark ${previewDark ? "" : "preview-light"}`}>
-          <RevealBlock className="landing-wrap">
-            <span className="kicker">feature 04</span>
-            <h2 className="sec-title">Dark mode. Obviously.</h2>
-            <p className="sec-body">
-              Your eyes deserve mercy, even if your sleep schedule has fully
-              given up.
-            </p>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={previewDark}
-              aria-label="Toggle dark mode preview"
-              className="toggle-wrap"
-              onClick={() => setPreviewDark((d) => !d)}
-            >
-              <span className="toggle-knob" aria-hidden="true">
-                {previewDark ? "🌙" : "☀️"}
-              </span>
-            </button>
-          </RevealBlock>
-        </section>
-
-        {/* FINAL CTA */}
-        <section className="sec-final">
-          <RevealBlock className="landing-wrap">
-            <h2 className="final-title">Go on. Whisp something.</h2>
-            <p
-              className="sec-body"
-              style={{ marginLeft: "auto", marginRight: "auto" }}
-            >
-              Create an account, invite your inner circle, and keep it simple.
-            </p>
-            <Link className="final-cta" to="/register">
-              create your account →
-            </Link>
-          </RevealBlock>
+          </div>
         </section>
       </main>
 
-      <footer>
-        made with <span aria-hidden="true">☕</span> and mild disdain for
-        algorithms · <Link to="/login">sign in</Link> ·{" "}
-        <Link to="/register">register</Link>
+      <footer className="landing-footer">
+        <div className="footer-inner">
+          <span>
+            made with ☕ and mild disdain for noisy feeds — Whisp
+          </span>
+          <div className="footer-links">
+            <Link to="/login">Sign in</Link>
+            <Link to="/register">Create account</Link>
+            <a
+              href="#top"
+              onClick={(e) => handleAnchorClick(e, "#top")}
+            >
+              Back to top{" "}
+              <ArrowUp
+                size={13}
+                aria-hidden="true"
+                style={{ display: "inline", verticalAlign: "middle" }}
+              />
+            </a>
+          </div>
+        </div>
       </footer>
     </div>
   );
