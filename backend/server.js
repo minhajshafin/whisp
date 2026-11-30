@@ -8,7 +8,9 @@ dotenv.config();
 
 const app = createApp();
 const httpServer = http.createServer(app);
-const allowedOrigin = process.env.CLIENT_URL || "http://localhost:5173";
+const allowedOrigin = (process.env.CLIENT_URL || "http://localhost:5173")
+  .trim()
+  .replace(/\/+$/, "");
 initSocket(httpServer, allowedOrigin);
 
 const start = async () => {

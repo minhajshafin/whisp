@@ -15,7 +15,9 @@ export const createApp = () => {
   app.set("trust proxy", 1);
   app.use(helmet());
 
-  const allowedOrigin = process.env.CLIENT_URL || "http://localhost:5173";
+  const allowedOrigin = (process.env.CLIENT_URL || "http://localhost:5173")
+    .trim()
+    .replace(/\/+$/, "");
   app.use(
     cors({
       origin: allowedOrigin,

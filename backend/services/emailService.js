@@ -9,20 +9,100 @@ const escapeHtml = (str = "") =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
+const getClientUrl = () =>
+  (process.env.CLIENT_URL || "http://localhost:5173")
+    .trim()
+    .replace(/\/+$/, "");
+
 const getEmailAuth = () => {
   const user = (process.env.EMAIL_USER || "").trim();
   const pass = (process.env.EMAIL_PASS || "").replace(/\s+/g, "");
   return { user, pass };
 };
 
-const createTransporter = () => {
+const getFromAddress = () => {
+  const explicitFrom = (process.env.EMAIL_FROM || "").trim();
+  if (explicitFrom) return explicitFrom;
+  const user = (process.env.EMAIL_USER || "").trim();
+  return user ? `"Whisp" <${user}>` : "";
+};
+
+const postJson = async (url, headers, body, providerName) => {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(
+      `${providerName} email failed (${res.status}): ${detail || res.statusText}`
+    );
+  }
+};
+
+const deliverEmail = async ({ to, subject, html }) => {
+  const resendKey = (process.env.RESEND_API_KEY || "").trim();
+  if (resendKey) {
+    const from = getFromAddress() || "Whisp <onboarding@resend.dev>";
+    await postJson(
+      "https://api.resend.com/emails",
+      { Authorization: `Bearer ${resendKey}` },
+      { from, to: [to], subject, html },
+      "Resend"
+    );
+    return;
+  }
+
+  const brevoKey = (process.env.BREVO_API_KEY || "").trim();
+  if (brevoKey) {
+    const senderEmail = (process.env.EMAIL_FROM || process.env.EMAIL_USER || "").trim();
+    if (!senderEmail) {
+      throw new Error("EMAIL_FROM or EMAIL_USER is required for Brevo");
+    }
+    await postJson(
+      "https://api.brevo.com/v3/smtp/email",
+      { "api-key": brevoKey },
+      {
+        sender: { name: "Whisp", email: senderEmail },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+      },
+      "Brevo"
+    );
+    return;
+  }
+
+  const webhookUrl = (process.env.EMAIL_WEBHOOK_URL || "").trim();
+  if (webhookUrl) {
+    const secret = (process.env.EMAIL_WEBHOOK_SECRET || "").trim();
+    await postJson(
+      webhookUrl,
+      {},
+      { to, subject, html, ...(secret ? { secret } : {}) },
+      "Webhook"
+    );
+    return;
+  }
+
   const { user, pass } = getEmailAuth();
   if (!user || !pass) {
     throw new Error("Email credentials are not configured");
   }
-  return nodemailer.createTransport({
+  const transporter = nodemailer.createTransport({
     service: "gmail",
     auth: { user, pass },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
+  await transporter.sendMail({
+    from: `"Whisp" <${user}>`,
+    to,
+    subject,
+    html,
   });
 };
 
@@ -36,13 +116,7 @@ export const hashToken = (token) => {
 
 const sendEmail = async ({ to, subject, html, failureMessage, logLabel }) => {
   try {
-    const transporter = createTransporter();
-    await transporter.sendMail({
-      from: `"Whisp" <${process.env.EMAIL_USER}>`,
-      to,
-      subject,
-      html,
-    });
+    await deliverEmail({ to, subject, html });
     console.log(`${logLabel} sent to ${to}`);
     return true;
   } catch (error) {
@@ -54,7 +128,7 @@ const sendEmail = async ({ to, subject, html, failureMessage, logLabel }) => {
 };
 
 export const sendVerificationEmail = (email, username, token) => {
-  const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+  const clientUrl = getClientUrl();
   const verificationUrl = `${clientUrl}/verify-email/${token}`;
   const safeUsername = escapeHtml(username);
 
@@ -91,7 +165,7 @@ export const sendVerificationEmail = (email, username, token) => {
 };
 
 export const sendPasswordResetEmail = (email, username, token) => {
-  const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+  const clientUrl = getClientUrl();
   const resetUrl = `${clientUrl}/reset-password/${token}`;
   const safeUsername = escapeHtml(username);
 

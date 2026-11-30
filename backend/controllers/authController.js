@@ -79,7 +79,9 @@ export const register = async (req, res) => {
         console.error("Failed to send verification email:", emailError);
       }
       if (process.env.NODE_ENV === "development") {
-        const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+        const clientUrl = (process.env.CLIENT_URL || "http://localhost:5173")
+          .trim()
+          .replace(/\/+$/, "");
         console.info(
           `[DEV] Verification URL for ${email}: ${clientUrl}/verify-email/${verificationToken}`
         );
@@ -246,7 +248,9 @@ export const resendVerification = async (req, res) => {
     } catch (emailError) {
       console.error("Failed to send verification email:", emailError);
       if (process.env.NODE_ENV === "development") {
-        const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+        const clientUrl = (process.env.CLIENT_URL || "http://localhost:5173")
+          .trim()
+          .replace(/\/+$/, "");
         console.info(
           `[DEV] Verification URL for ${user.email}: ${clientUrl}/verify-email/${verificationToken}`
         );
@@ -293,7 +297,9 @@ export const forgotPassword = async (req, res) => {
     } catch (emailError) {
       console.error("Failed to send password reset email:", emailError);
       if (process.env.NODE_ENV === "development") {
-        const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+        const clientUrl = (process.env.CLIENT_URL || "http://localhost:5173")
+          .trim()
+          .replace(/\/+$/, "");
         console.info(
           `[DEV] Password reset URL for ${user.email}: ${clientUrl}/reset-password/${rawToken}`
         );
