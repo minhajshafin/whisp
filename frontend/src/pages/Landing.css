@@ -256,6 +256,18 @@
   letter-spacing: -0.02em;
 }
 
+.whisp-landing .landing-brand-mascot {
+  inline-size: 38px;
+  block-size: 38px;
+  object-fit: contain;
+  display: block;
+  transition: transform 0.2s var(--ease-spring);
+}
+
+.whisp-landing .landing-brand:hover .landing-brand-mascot {
+  transform: rotate(-6deg) scale(1.06);
+}
+
 .whisp-landing .landing-anchor-links {
   display: flex;
   align-items: center;
@@ -1988,6 +2000,11 @@
   .whisp-landing .landing-brand {
     font-size: 1.2rem;
     gap: 7px;
+  }
+
+  .whisp-landing .landing-brand-mascot {
+    inline-size: 32px;
+    block-size: 32px;
   }
 
   .whisp-landing .landing-nav-actions {

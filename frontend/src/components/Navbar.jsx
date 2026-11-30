@@ -5,6 +5,7 @@ import { useSocket } from "@/hooks/useSocket";
 import * as authAPI from "@/api/authAPI";
 import * as userAPI from "@/api/userAPI";
 import UserAvatar from "@/components/UserAvatar";
+import whispMascot from "@/assets/whisp-mascot.png";
 import { formatDistanceToNow } from "date-fns";
 import {
   Search,
@@ -135,12 +136,18 @@ const Navbar = () => {
       <div className="neo-glass-navbar max-w-6xl mx-auto px-4 sm:px-6 py-2.5 sm:py-3">
         <div className="flex flex-wrap justify-between items-center gap-3">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 group">
+          <Link to="/" className="flex items-center gap-2.5 group">
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-zinc-950 border border-zinc-800 p-1 shrink-0 transition-transform group-hover:-rotate-6">
+              <img
+                src={whispMascot}
+                alt=""
+                width={24}
+                height={24}
+                className="w-full h-full object-contain"
+              />
+            </span>
             <span className="text-xl sm:text-2xl font-semibold text-neo-primary transition-all">
               Whisp
-            </span>
-            <span className="text-lg sm:text-xl opacity-60 group-hover:opacity-100 transition-opacity">
-              🕊️
             </span>
           </Link>
 

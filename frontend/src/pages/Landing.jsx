@@ -23,12 +23,12 @@ import {
   Users,
 } from "lucide-react";
 import {
-  WhispLogoMark,
   StickerStarburst,
   StickerPaperPlane,
   StickerSpeechZap,
   StickerCircleSeal,
 } from "@/components/landing/LandingArtwork";
+import whispMascot from "@/assets/whisp-mascot.png";
 import ThemeLabSection from "@/components/landing/ThemeLabSection";
 import "./Landing.css";
 
@@ -628,7 +628,13 @@ export default function Landing() {
         <div className="landing-nav-shell">
           <nav className="landing-topbar" aria-label="Landing">
             <Link to="/" className="landing-brand">
-              <WhispLogoMark />
+              <img
+                src={whispMascot}
+                alt=""
+                width={38}
+                height={38}
+                className="landing-brand-mascot"
+              />
               <span>WHISP</span>
             </Link>
 
