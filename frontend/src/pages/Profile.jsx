@@ -255,7 +255,7 @@ export default function Profile() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <Loader2 className="h-8 w-8 animate-spin text-foreground" />
       </div>
     );
   }
@@ -281,7 +281,7 @@ export default function Profile() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6">
+    <div className="max-w-4xl mx-auto py-4">
       <ProfileHeader
         profile={profile}
         isOwnProfile={isOwnProfile}
@@ -296,7 +296,7 @@ export default function Profile() {
       )}
 
       {!isOwnProfile && profile.relationship && (
-        <div className="mb-6 flex flex-wrap gap-2">
+        <div className="mb-6 flex flex-wrap gap-2.5">
           {profile.relationship.isBlocked ? (
             <Button
               variant="outline"
@@ -309,7 +309,7 @@ export default function Profile() {
             <>
               {profile.relationship.isFriend ? (
                 <>
-                  <Button asChild>
+                  <Button asChild variant="sky">
                     <Link to={`/messages/${profile._id}`} className="gap-2">
                       <MessageSquare className="h-4 w-4" />
                       Message
@@ -341,7 +341,7 @@ export default function Profile() {
                 </>
               ) : profile.relationship.hasSentRequest ? (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   onClick={handleCancelRequest}
                   disabled={actionLoading}
                 >
@@ -354,10 +354,10 @@ export default function Profile() {
               )}
 
               <Button
-                variant="ghost"
+                variant="destructive"
                 onClick={handleBlockToggle}
                 disabled={actionLoading}
-                className="text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 gap-1.5"
+                className="gap-1.5"
               >
                 <Ban className="h-4 w-4" />
                 Block
@@ -377,7 +377,12 @@ export default function Profile() {
       <Dialog open={isMutualModalOpen} onOpenChange={setIsMutualModalOpen}>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Mutual Friends</DialogTitle>
+            <span className="nb-pill px-3 py-0.5 text-[11px] bg-[var(--nb-sky)] w-fit mb-1">
+              MUTUAL CIRCLE
+            </span>
+            <DialogTitle className="font-display text-xl font-extrabold">
+              Mutual Friends
+            </DialogTitle>
             <DialogDescription>
               Friends you share with @{profile.username}
             </DialogDescription>
@@ -397,14 +402,16 @@ export default function Profile() {
                   key={mf._id}
                   to={`/profile/${mf._id}`}
                   onClick={() => setIsMutualModalOpen(false)}
-                  className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted transition-colors"
+                  className="flex items-center gap-3 p-2.5 rounded-xl border-2 border-[var(--nb-border-color)] bg-secondary hover:bg-[var(--nb-butter)] hover:text-[var(--nb-ink)] transition-colors"
                 >
                   <UserAvatar
                     username={mf.username}
                     avatar={mf.avatar}
                     size="sm"
                   />
-                  <span className="text-sm font-medium">@{mf.username}</span>
+                  <span className="text-sm font-mono-label font-bold">
+                    @{mf.username}
+                  </span>
                 </Link>
               ))}
             </div>
@@ -412,33 +419,35 @@ export default function Profile() {
         </DialogContent>
       </Dialog>
 
-      <div className="mb-4">
-        <h2 className="text-xl font-semibold text-foreground">
+      <div className="mb-4 flex items-center gap-2.5">
+        <h2 className="font-display text-2xl font-extrabold text-foreground">
           {isOwnProfile ? "Your Whispers" : `@${profile.username}'s Whispers`}
         </h2>
       </div>
 
       {whispersLoading ? (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          <Loader2 className="h-6 w-6 animate-spin text-foreground" />
         </div>
       ) : whispersForbidden ? (
-        <div className="border border-dashed border-border rounded-lg p-8 text-center">
-          <Lock className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-          <p className="text-sm font-medium text-foreground">
+        <div className="nb-card-coral p-8 text-center space-y-2">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-[var(--nb-butter)] text-[var(--nb-ink)] border-2 border-[var(--nb-ink)] shadow-[3px_3px_0_var(--nb-ink)] flex items-center justify-center mb-2">
+            <Lock className="h-5 w-5" />
+          </div>
+          <p className="font-display text-lg font-extrabold text-foreground">
             {profile.relationship?.isBlocked
               ? `You have blocked @${profile.username}`
               : "Friends-only whispers"}
           </p>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs font-mono-label text-muted-foreground">
             {profile.relationship?.isBlocked
               ? "Unblock this user if you want to interact with them again."
               : `Become friends with @${profile.username} to view their whispers and comments.`}
           </p>
         </div>
       ) : whispers.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">
+        <div className="nb-card p-8 text-center">
+          <p className="font-mono-label text-sm text-muted-foreground">
             {isOwnProfile
               ? "You haven't posted any whispers yet"
               : "This friend hasn't posted any whispers yet"}

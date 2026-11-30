@@ -76,9 +76,9 @@ export default function WhisperDetail() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6">
-      <div className="mb-4">
-        <Button asChild variant="ghost" size="sm" className="gap-1.5 px-2">
+    <div className="max-w-2xl mx-auto py-4">
+      <div className="mb-5">
+        <Button asChild variant="outline" size="sm" className="gap-1.5">
           <Link to="/timeline">
             <ArrowLeft className="h-4 w-4" />
             Back to Timeline
@@ -94,7 +94,7 @@ export default function WhisperDetail() {
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 className="h-7 w-7 animate-spin text-primary" />
+          <Loader2 className="h-7 w-7 animate-spin text-foreground" />
         </div>
       ) : error ? (
         <Alert variant="destructive">

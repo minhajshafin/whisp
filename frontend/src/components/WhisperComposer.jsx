@@ -39,8 +39,17 @@ export default function WhisperComposer({ onSubmit, isSubmitting }) {
   };
 
   return (
-    <Card className="mb-6 neo-card-dot transition-all duration-200">
-      <CardContent className="pt-5 px-5 pb-4">
+    <Card className="mb-6 shadow-[8px_8px_0_var(--nb-coral)]">
+      <CardContent className="pt-0 px-5 pb-0 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="nb-pill px-3 py-1 text-[11px] bg-[var(--nb-butter)]">
+            NEW WHISP
+          </span>
+          <span className="nb-pill px-2.5 py-0.5 text-[10px] bg-secondary text-secondary-foreground border-[var(--nb-border-color)]">
+            TEXT ONLY
+          </span>
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="relative">
             <Textarea
@@ -50,34 +59,33 @@ export default function WhisperComposer({ onSubmit, isSubmitting }) {
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
               disabled={isSubmitting}
-              className="min-h-[100px] resize-none text-sm neo-border bg-transparent focus:border-zinc-400/40 dark:focus:border-zinc-500/40 transition-all text-neo-primary placeholder:text-neo-muted"
+              className="min-h-[104px] resize-none text-sm"
             />
             {isFocused && isEmpty && (
-              <div className="absolute bottom-3 left-3 flex items-center gap-1 text-neo-muted animate-scale-in pointer-events-none">
+              <div className="absolute bottom-3 left-3.5 flex items-center gap-1.5 text-muted-foreground animate-scale-in pointer-events-none">
                 <Sparkles className="h-3.5 w-3.5" />
-                <span className="text-xs font-medium">
+                <span className="text-xs font-mono-label font-bold">
                   Friends-only circle
                 </span>
               </div>
             )}
           </div>
 
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <span
-                className={`text-xs font-medium px-2.5 py-1 rounded-full transition-all ${
+                className={`text-xs font-mono-label font-bold px-2.5 py-1 rounded-full border-2 transition-colors ${
                   isOverLimit
-                    ? "bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 ring-1 ring-red-200 dark:ring-red-900"
+                    ? "bg-[var(--nb-coral)] text-[var(--nb-ink)] border-[var(--nb-ink)]"
                     : remaining < 20
-                    ? "bg-orange-50 dark:bg-orange-950/30 text-orange-600 dark:text-orange-400 ring-1 ring-orange-200 dark:ring-orange-900"
-                    : "bg-zinc-100 dark:bg-zinc-900 text-neo-muted"
+                    ? "bg-[var(--nb-peach)] text-[var(--nb-ink)] border-[var(--nb-ink)]"
+                    : "bg-secondary text-secondary-foreground border-[var(--nb-border-color)]"
                 }`}
               >
-                {remaining}
+                {remaining} left
               </span>
               {!isEmpty && (
-                <span className="text-xs text-neo-muted animate-scale-in flex items-center gap-1">
-                  <span className="w-1 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+                <span className="text-xs font-mono-label text-muted-foreground animate-scale-in">
                   {content.trim().split(/\s+/).length} words
                 </span>
               )}
@@ -86,17 +94,17 @@ export default function WhisperComposer({ onSubmit, isSubmitting }) {
             <Button
               type="submit"
               disabled={isSubmitting || isEmpty || isOverLimit}
-              className="gap-2 btn-glass-mono h-8 px-4 text-xs font-medium disabled:opacity-50"
+              className="gap-2"
             >
               {isSubmitting ? (
                 <>
-                  <span className="animate-spin">⏳</span>
-                  Posting
+                  <span className="h-3.5 w-3.5 border-2 border-[var(--nb-ink)]/30 border-t-[var(--nb-ink)] rounded-full animate-spin" />
+                  <span>Posting</span>
                 </>
               ) : (
                 <>
                   <Send className="h-3.5 w-3.5" />
-                  Post
+                  <span>Post</span>
                 </>
               )}
             </Button>

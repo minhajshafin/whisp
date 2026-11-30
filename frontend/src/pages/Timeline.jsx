@@ -9,7 +9,8 @@ import WhisperComposer from "@/components/WhisperComposer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { RefreshCw, Loader2, Search, X } from "lucide-react";
+import whispMascot from "@/assets/whisp-mascot.png";
+import { RefreshCw, Loader2, Search, X, Clock, TrendingUp } from "lucide-react";
 
 const PAGE_LIMIT = 10;
 
@@ -175,35 +176,35 @@ export default function Timeline() {
       <div className="max-w-2xl mx-auto px-4 py-6">
         <div className="flex items-center justify-between mb-6 animate-slide-up">
           <div>
-            <div className="h-8 w-32 skeleton mb-2" />
-            <div className="h-4 w-48 skeleton" />
+            <div className="h-8 w-32 nb-skeleton mb-2" />
+            <div className="h-4 w-48 nb-skeleton" />
           </div>
-          <div className="h-8 w-24 skeleton rounded-full" />
+          <div className="h-9 w-28 nb-skeleton rounded-full" />
         </div>
 
-        <div className="mb-6 neo-card-dot p-5 animate-slide-up stagger-1">
-          <div className="h-24 skeleton mb-3" />
+        <div className="mb-6 nb-card p-5 animate-slide-up stagger-1">
+          <div className="h-24 nb-skeleton mb-3" />
           <div className="flex justify-between items-center">
-            <div className="h-8 w-20 skeleton rounded-full" />
-            <div className="h-8 w-24 skeleton rounded-full" />
+            <div className="h-8 w-20 nb-skeleton rounded-full" />
+            <div className="h-8 w-24 nb-skeleton rounded-xl" />
           </div>
         </div>
 
         {[1, 2, 3].map((i) => (
           <div
             key={i}
-            className={`mb-4 neo-card-dot p-5 animate-slide-up stagger-${i + 1}`}
+            className={`mb-4 nb-card p-5 animate-slide-up stagger-${i}`}
           >
             <div className="flex items-start gap-3 mb-3">
-              <div className="w-10 h-10 skeleton rounded-full" />
+              <div className="w-10 h-10 nb-skeleton rounded-full" />
               <div className="flex-1">
-                <div className="h-4 w-32 skeleton mb-1" />
-                <div className="h-3 w-24 skeleton" />
+                <div className="h-4 w-32 nb-skeleton mb-1.5" />
+                <div className="h-3 w-24 nb-skeleton" />
               </div>
             </div>
             <div className="space-y-2 mb-3">
-              <div className="h-4 skeleton" />
-              <div className="h-4 w-5/6 skeleton" />
+              <div className="h-4 nb-skeleton" />
+              <div className="h-4 w-5/6 nb-skeleton" />
             </div>
           </div>
         ))}
@@ -212,106 +213,119 @@ export default function Timeline() {
   }
 
   return (
-    <div className="flex gap-6 py-6 smooth-scroll relative">
+    <div className="flex gap-6 py-4 relative">
       {/* Left sidebar (desktop only) */}
       <aside className="hidden lg:block w-56 shrink-0">
-        <div className="neo-card-dot p-4 sticky top-24 space-y-2">
-          <p className="text-xs font-semibold text-neo-muted uppercase tracking-widest mb-3">
-            Navigate
-          </p>
-          {[
-            { label: "Timeline", to: "/timeline" },
-            { label: "Friends", to: "/friends" },
-            { label: "Messages", to: "/messages" },
-            { label: "Profile", to: `/profile/${user?._id}` },
-            { label: "Settings", to: "/settings" },
-          ].map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className="block px-3 py-2 rounded-lg text-sm text-neo-secondary hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
-            >
-              {item.label}
-            </Link>
-          ))}
+        <div className="nb-card p-4 sticky top-24 space-y-2.5">
+          <span className="nb-pill px-2.5 py-0.5 text-[10px] bg-[var(--nb-lavender)]">
+            NAVIGATE
+          </span>
+          <div className="space-y-1.5 pt-1">
+            {[
+              { label: "Timeline", to: "/timeline", active: true },
+              { label: "Friends", to: "/friends" },
+              { label: "Messages", to: "/messages" },
+              { label: "Profile", to: `/profile/${user?._id}` },
+              { label: "Settings", to: "/settings" },
+            ].map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`block px-3 py-2 rounded-xl text-xs font-mono-label font-bold border-2 transition-colors ${
+                  item.active
+                    ? "bg-[var(--nb-mint)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[2px_2px_0_var(--nb-ink)]"
+                    : "border-transparent text-foreground hover:bg-[var(--nb-butter)] hover:text-[var(--nb-ink)] hover:border-[var(--nb-ink)]"
+                }`}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
         </div>
       </aside>
 
       {/* Center feed */}
-      <div className="flex-1 min-w-0 max-w-2xl mx-auto lg:mx-0 px-2 sm:px-4 lg:px-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 animate-slide-up">
+      <div className="flex-1 min-w-0 max-w-2xl mx-auto lg:mx-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5 animate-slide-up">
           <div>
-            <h1 className="text-2xl font-semibold text-neo-primary mb-1">
+            <h1 className="font-display text-3xl font-extrabold text-foreground leading-none">
               Timeline
             </h1>
-            <p className="text-xs text-neo-muted">
+            <p className="text-xs font-mono-label text-muted-foreground mt-1">
               Your inner circle of friends
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-full border border-border p-0.5 text-xs">
+            <div
+              className="inline-flex gap-1.5"
+              role="group"
+              aria-label="Sort whispers"
+            >
               <button
                 type="button"
+                aria-pressed={sort === "new"}
                 onClick={() => setSort("new")}
-                className={`px-3 py-1 rounded-full transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border-2 text-xs font-mono-label font-bold transition-all cursor-pointer ${
                   sort === "new"
-                    ? "bg-primary text-primary-foreground font-medium"
-                    : "text-neo-muted hover:text-neo-primary"
+                    ? "bg-[var(--nb-sky)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[2px_2px_0_var(--nb-ink)]"
+                    : "bg-card text-foreground border-[var(--nb-border-color)] hover:bg-[var(--nb-butter)] hover:text-[var(--nb-ink)]"
                 }`}
               >
+                <Clock className="h-3.5 w-3.5" />
                 New
               </button>
               <button
                 type="button"
+                aria-pressed={sort === "top"}
                 onClick={() => setSort("top")}
-                className={`px-3 py-1 rounded-full transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border-2 text-xs font-mono-label font-bold transition-all cursor-pointer ${
                   sort === "top"
-                    ? "bg-primary text-primary-foreground font-medium"
-                    : "text-neo-muted hover:text-neo-primary"
+                    ? "bg-[var(--nb-sky)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[2px_2px_0_var(--nb-ink)]"
+                    : "bg-card text-foreground border-[var(--nb-border-color)] hover:bg-[var(--nb-butter)] hover:text-[var(--nb-ink)]"
                 }`}
               >
+                <TrendingUp className="h-3.5 w-3.5" />
                 Top
               </button>
             </div>
+
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="gap-2 h-8 px-3 hover:bg-zinc-100 dark:hover:bg-zinc-900 btn-neo"
+              className="gap-1.5"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 text-neo-muted ${
-                  isRefreshing ? "animate-spin" : ""
-                }`}
+                className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
               />
-              <span className="text-xs text-neo-secondary">Refresh</span>
+              <span>Refresh</span>
             </Button>
           </div>
         </div>
 
         {/* Feed keyword search */}
-        <form onSubmit={handleSearchSubmit} className="flex gap-2 mb-4">
+        <form onSubmit={handleSearchSubmit} className="flex gap-2 mb-5">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search whispers in your circle..."
-              className="pl-8 pr-8 h-8 text-xs"
+              className="pl-10 pr-9 h-10 text-sm"
             />
             {(searchInput || searchQuery) && (
               <button
                 type="button"
                 aria-label="Clear whisper search"
                 onClick={handleClearSearch}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             )}
           </div>
-          <Button type="submit" size="sm" variant="outline" className="h-8 text-xs">
+          <Button type="submit" variant="secondary" className="h-10 px-4">
             Filter
           </Button>
         </form>
@@ -330,26 +344,35 @@ export default function Timeline() {
         )}
 
         {whispers.length === 0 ? (
-          <div className="text-center py-16 animate-slide-up stagger-2">
-            <div className="mb-4 text-4xl opacity-30">🕊️</div>
-            <p className="text-neo-muted text-sm mb-1">
+          <div className="nb-card p-10 text-center space-y-3 animate-slide-up stagger-2">
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-[var(--nb-ink)] border-2 border-[var(--nb-border-color)] shadow-[4px_4px_0_var(--nb-butter)] -rotate-3 p-2.5 flex items-center justify-center">
+              <img
+                src={whispMascot}
+                alt=""
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <p className="font-display font-extrabold text-lg text-foreground">
               {searchQuery
                 ? `No whispers matching "${searchQuery}"`
                 : "No whispers yet"}
             </p>
-            <p className="text-xs text-neo-muted">
+            <p className="text-xs font-mono-label text-muted-foreground">
               {searchQuery ? (
                 <button
                   type="button"
                   onClick={handleClearSearch}
-                  className="underline text-neo-primary"
+                  className="underline font-bold text-foreground cursor-pointer"
                 >
                   Clear filter
                 </button>
               ) : (
                 <>
-                  Post something or{" "}
-                  <Link to="/friends" className="underline text-neo-primary">
+                  Post something above or{" "}
+                  <Link
+                    to="/friends"
+                    className="underline font-bold text-foreground"
+                  >
                     connect with friends
                   </Link>
                 </>
@@ -357,7 +380,7 @@ export default function Timeline() {
             </p>
           </div>
         ) : (
-          <div className="space-y-0">
+          <div>
             {whispers.map((whisper) => (
               <WhisperCard
                 key={whisper._id}
@@ -397,21 +420,19 @@ export default function Timeline() {
 
       {/* Right sidebar (desktop only) */}
       <aside className="hidden xl:block w-64 shrink-0">
-        <div className="neo-card-dot p-4 sticky top-24">
-          <p className="text-xs font-semibold text-neo-muted uppercase tracking-widest mb-3">
-            Circle Feed
-          </p>
-          <p className="text-xs text-neo-muted leading-relaxed">
+        <div className="nb-card-sky p-4 sticky top-24 space-y-3">
+          <span className="nb-pill px-2.5 py-0.5 text-[10px] bg-[var(--nb-butter)]">
+            CIRCLE FEED
+          </span>
+          <p className="text-xs text-muted-foreground leading-relaxed">
             Private to you and your friends. No public feeds, no follower counts.
           </p>
-          <div className="neo-divider mt-4 mb-3" />
-          <div className="space-y-1">
-            <div className="flex justify-between text-xs">
-              <span className="text-neo-muted">Loaded</span>
-              <span className="text-neo-secondary font-medium">
-                {whispers.length} whispers
-              </span>
-            </div>
+          <div className="nb-divider" />
+          <div className="flex justify-between items-center text-xs font-mono-label">
+            <span className="text-muted-foreground">Loaded</span>
+            <span className="nb-pill px-2.5 py-0.5 text-[11px] bg-[var(--nb-mint)]">
+              {whispers.length} whispers
+            </span>
           </div>
         </div>
       </aside>

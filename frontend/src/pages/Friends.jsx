@@ -38,6 +38,7 @@ export default function Friends() {
     setActiveTab(tab);
     setSearchParams(tab === "friends" ? {} : { tab });
   };
+
   const [friends, setFriends] = useState([]);
   const [incomingRequests, setIncomingRequests] = useState([]);
   const [outgoingRequests, setOutgoingRequests] = useState([]);
@@ -45,7 +46,6 @@ export default function Friends() {
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
 
-  // Find friends search
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searchDone, setSearchDone] = useState(false);
@@ -158,11 +158,11 @@ export default function Friends() {
   const renderUserCard = (person, actions) => (
     <div
       key={person._id}
-      className="flex items-center justify-between gap-3 p-4 bg-card text-card-foreground border border-border rounded-lg hover:shadow-sm transition-shadow"
+      className="nb-card nb-card-interactive flex items-center justify-between gap-3 p-4"
     >
       <Link
         to={`/profile/${person._id}`}
-        className="flex items-center gap-3 flex-1 min-w-0"
+        className="flex items-center gap-3.5 flex-1 min-w-0"
       >
         <UserAvatar
           username={person.username}
@@ -170,20 +170,22 @@ export default function Friends() {
           size="xl"
         />
         <div className="min-w-0">
-          <h3 className="font-semibold text-foreground truncate">
+          <h3 className="font-mono-label font-bold text-foreground truncate">
             @{person.username}
           </h3>
-          <p className="text-xs text-muted-foreground">View profile</p>
+          <p className="text-xs font-mono-label text-muted-foreground">
+            View profile →
+          </p>
         </div>
       </Link>
-      <div className="flex gap-2 shrink-0">{actions}</div>
+      <div className="flex gap-2 shrink-0 flex-wrap justify-end">{actions}</div>
     </div>
   );
 
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <Loader2 className="h-8 w-8 animate-spin text-foreground" />
       </div>
     );
   }
@@ -199,29 +201,40 @@ export default function Friends() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto py-6">
-      <h1 className="text-3xl font-bold mb-6 text-foreground">Friends</h1>
+    <div className="max-w-4xl mx-auto py-4">
+      <div className="flex items-center gap-3 mb-6 flex-wrap">
+        <h1 className="font-display text-3xl font-extrabold text-foreground">
+          Friends
+        </h1>
+        <span className="nb-pill px-3 py-1 text-xs bg-[var(--nb-mint)]">
+          {friends.length} IN CIRCLE
+        </span>
+      </div>
 
       {/* Search to add friends */}
-      <form onSubmit={handleFindUsers} className="flex gap-2 mb-6">
+      <form onSubmit={handleFindUsers} className="flex gap-2.5 mb-6">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by username to add a friend..."
-            className="pl-9"
+            className="pl-10"
           />
         </div>
-        <Button type="submit" disabled={searching || !searchQuery.trim()}>
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={searching || !searchQuery.trim()}
+        >
           {searching ? "Searching..." : "Find"}
         </Button>
       </form>
 
       {searchDone && (
-        <div className="mb-8 space-y-2">
+        <div className="mb-8 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+            <h2 className="text-xs font-mono-label font-bold uppercase tracking-wide text-muted-foreground">
               Search Results ({searchResults.length})
             </h2>
             <button
@@ -231,22 +244,22 @@ export default function Friends() {
                 setSearchResults([]);
                 setSearchQuery("");
               }}
-              className="text-xs text-muted-foreground hover:text-foreground underline"
+              className="text-xs font-mono-label font-bold text-foreground underline underline-offset-4 cursor-pointer"
             >
               Clear
             </button>
           </div>
           {searchResults.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-2">
+            <div className="nb-card p-6 text-center text-sm font-mono-label text-muted-foreground">
               No matching users found.
-            </p>
+            </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-3">
               {searchResults.map((person) =>
                 renderUserCard(
                   person,
                   friendIds.has(person._id) ? (
-                    <Button asChild size="sm" variant="outline">
+                    <Button asChild size="sm" variant="sky">
                       <Link to={`/messages/${person._id}`}>Message</Link>
                     </Button>
                   ) : incomingIds.has(person._id) ? (
@@ -259,7 +272,7 @@ export default function Friends() {
                   ) : outgoingIds.has(person._id) ? (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onClick={() => handleCancelRequest(person._id)}
                     >
                       Requested
@@ -285,46 +298,48 @@ export default function Friends() {
         </Alert>
       )}
 
-      {/* Tabs */}
-      <div className="flex gap-2 mb-6 border-b border-border overflow-x-auto">
+      {/* Neo-Brutalist Tab Pills */}
+      <div className="flex gap-2.5 mb-6 flex-wrap">
         <button
+          type="button"
           onClick={() => changeTab("friends")}
-          className={`px-4 py-2 font-medium transition-colors whitespace-nowrap ${
+          aria-pressed={activeTab === "friends"}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border-2 font-mono-label text-xs font-bold transition-all cursor-pointer ${
             activeTab === "friends"
-              ? "text-foreground border-b-2 border-foreground"
-              : "text-muted-foreground hover:text-foreground"
+              ? "bg-[var(--nb-mint)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[3px_3px_0_var(--nb-ink)]"
+              : "bg-card text-foreground border-[var(--nb-border-color)] hover:bg-[var(--nb-butter)] hover:text-[var(--nb-ink)]"
           }`}
         >
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4" />
-            Friends ({friends.length})
-          </div>
+          <Users className="w-4 h-4" />
+          Friends ({friends.length})
         </button>
+
         <button
+          type="button"
           onClick={() => changeTab("incoming")}
-          className={`px-4 py-2 font-medium transition-colors whitespace-nowrap ${
+          aria-pressed={activeTab === "incoming"}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border-2 font-mono-label text-xs font-bold transition-all cursor-pointer ${
             activeTab === "incoming"
-              ? "text-foreground border-b-2 border-foreground"
-              : "text-muted-foreground hover:text-foreground"
+              ? "bg-[var(--nb-butter)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[3px_3px_0_var(--nb-ink)]"
+              : "bg-card text-foreground border-[var(--nb-border-color)] hover:bg-[var(--nb-butter)] hover:text-[var(--nb-ink)]"
           }`}
         >
-          <div className="flex items-center gap-2">
-            <UserPlus className="w-4 h-4" />
-            Requests ({incomingRequests.length})
-          </div>
+          <UserPlus className="w-4 h-4" />
+          Requests ({incomingRequests.length})
         </button>
+
         <button
+          type="button"
           onClick={() => changeTab("outgoing")}
-          className={`px-4 py-2 font-medium transition-colors whitespace-nowrap ${
+          aria-pressed={activeTab === "outgoing"}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border-2 font-mono-label text-xs font-bold transition-all cursor-pointer ${
             activeTab === "outgoing"
-              ? "text-foreground border-b-2 border-foreground"
-              : "text-muted-foreground hover:text-foreground"
+              ? "bg-[var(--nb-sky)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[3px_3px_0_var(--nb-ink)]"
+              : "bg-card text-foreground border-[var(--nb-border-color)] hover:bg-[var(--nb-butter)] hover:text-[var(--nb-ink)]"
           }`}
         >
-          <div className="flex items-center gap-2">
-            <UserMinus className="w-4 h-4" />
-            Sent ({outgoingRequests.length})
-          </div>
+          <UserMinus className="w-4 h-4" />
+          Sent ({outgoingRequests.length})
         </button>
       </div>
 
@@ -333,10 +348,12 @@ export default function Friends() {
         {activeTab === "friends" && (
           <>
             {friends.length === 0 ? (
-              <div className="text-center py-12">
-                <Users className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
-                <p className="text-muted-foreground">No friends yet</p>
-                <p className="text-sm text-muted-foreground mt-1">
+              <div className="nb-card p-10 text-center">
+                <Users className="w-10 h-10 mx-auto text-muted-foreground mb-3" />
+                <p className="font-display font-bold text-lg text-foreground">
+                  No friends yet
+                </p>
+                <p className="text-xs font-mono-label text-muted-foreground mt-1">
                   Search above to find friends and build your circle
                 </p>
               </div>
@@ -345,7 +362,7 @@ export default function Friends() {
                 renderUserCard(
                   friend,
                   <>
-                    <Button asChild size="sm" variant="secondary" className="gap-1.5">
+                    <Button asChild size="sm" variant="sky" className="gap-1.5">
                       <Link to={`/messages/${friend._id}`}>
                         <MessageSquare className="h-3.5 w-3.5" />
                         Message
@@ -368,9 +385,11 @@ export default function Friends() {
         {activeTab === "incoming" && (
           <>
             {incomingRequests.length === 0 ? (
-              <div className="text-center py-12">
-                <UserPlus className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
-                <p className="text-muted-foreground">No incoming requests</p>
+              <div className="nb-card p-10 text-center">
+                <UserPlus className="w-10 h-10 mx-auto text-muted-foreground mb-3" />
+                <p className="font-display font-bold text-lg text-foreground">
+                  No incoming requests
+                </p>
               </div>
             ) : (
               incomingRequests.map((request) =>
@@ -400,9 +419,9 @@ export default function Friends() {
         {activeTab === "outgoing" && (
           <>
             {outgoingRequests.length === 0 ? (
-              <div className="text-center py-12">
-                <UserMinus className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
-                <p className="text-muted-foreground">
+              <div className="nb-card p-10 text-center">
+                <UserMinus className="w-10 h-10 mx-auto text-muted-foreground mb-3" />
+                <p className="font-display font-bold text-lg text-foreground">
                   No pending sent requests
                 </p>
               </div>

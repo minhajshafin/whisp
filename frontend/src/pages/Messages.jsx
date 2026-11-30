@@ -11,8 +11,16 @@ import {
 import UserAvatar from "@/components/UserAvatar";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Send, MessageSquare, Users, ArrowLeft, Search } from "lucide-react";
+import {
+  Send,
+  MessageSquare,
+  Users,
+  ArrowLeft,
+  Search,
+  CheckCheck,
+} from "lucide-react";
 
 export default function Messages() {
   const { friendId: paramFriendId } = useParams();
@@ -133,7 +141,6 @@ export default function Messages() {
     };
   }, [selectedFriend, fetchConversation, setActiveChatFriend, emitTyping]);
 
-  // Subscribe to real-time messages, read receipts, and typing updates
   useEffect(() => {
     const selectedId = selectedFriend?._id;
     if (!user?._id) return;
@@ -262,10 +269,14 @@ export default function Messages() {
     : false;
 
   return (
-    <div className="max-w-5xl mx-auto px-2 sm:px-4 py-6">
-      <div className="flex items-center gap-3 mb-6 animate-slide-up">
-        <h1 className="text-2xl font-semibold text-neo-primary">Messages</h1>
-        <span className="text-xl opacity-40">💬</span>
+    <div className="max-w-5xl mx-auto py-4">
+      <div className="flex items-center gap-3 mb-5 animate-slide-up flex-wrap">
+        <h1 className="font-display text-3xl font-extrabold text-foreground">
+          Messages
+        </h1>
+        <span className="nb-pill px-3 py-1 text-xs bg-[var(--nb-mint)]">
+          LIVE 1:1
+        </span>
       </div>
 
       {error && (
@@ -275,7 +286,7 @@ export default function Messages() {
       )}
 
       <div
-        className="neo-card-dot overflow-hidden animate-slide-up stagger-1"
+        className="nb-card-sky overflow-hidden animate-slide-up stagger-1"
         style={{ height: "calc(100vh - 200px)", minHeight: "460px" }}
       >
         <div className="flex h-full">
@@ -283,24 +294,24 @@ export default function Messages() {
           <div
             className={`${
               selectedFriend ? "hidden md:flex" : "flex"
-            } w-full md:w-72 shrink-0 border-r border-dashed border-zinc-200 dark:border-zinc-800 flex-col`}
+            } w-full md:w-72 shrink-0 border-r-[2.5px] border-[var(--nb-border-color)] flex-col bg-secondary/40`}
           >
-            <div className="px-4 py-3 border-b border-dashed border-zinc-200 dark:border-zinc-800 space-y-2">
+            <div className="px-4 py-3 border-b-[2.5px] border-[var(--nb-border-color)] space-y-2.5">
               <div className="flex items-center gap-2">
-                <Users className="h-3.5 w-3.5 text-neo-muted" />
-                <span className="text-xs font-semibold text-neo-secondary tracking-wide uppercase">
-                  Friends
+                <span className="nb-pill px-2.5 py-0.5 text-[10px] bg-[var(--nb-lavender)]">
+                  <Users className="h-3 w-3" />
+                  FRIENDS
                 </span>
               </div>
               {friends.length > 0 && (
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-neo-muted" />
-                  <input
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input
                     type="text"
                     value={friendFilter}
                     onChange={(e) => setFriendFilter(e.target.value)}
                     placeholder="Filter friends..."
-                    className="w-full pl-7 pr-2.5 py-1 text-xs neo-input text-neo-primary"
+                    className="h-8 pl-8 pr-3 text-xs"
                   />
                 </div>
               )}
@@ -312,30 +323,29 @@ export default function Messages() {
                   {[1, 2, 3].map((i) => (
                     <div
                       key={i}
-                      className="flex items-center gap-3 p-2 rounded-lg"
+                      className="flex items-center gap-3 p-2 rounded-xl"
                     >
-                      <div className="w-8 h-8 skeleton rounded-full" />
-                      <div className="h-3 w-24 skeleton rounded" />
+                      <div className="w-8 h-8 nb-skeleton rounded-full" />
+                      <div className="h-3 w-24 nb-skeleton" />
                     </div>
                   ))}
                 </div>
               ) : friends.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-center px-4 py-8">
-                  <Users className="h-8 w-8 text-neo-muted mb-2 opacity-40" />
-                  <p className="text-xs text-neo-muted">No friends yet</p>
-                  <Link
-                    to="/friends"
-                    className="text-xs text-violet-600 dark:text-violet-400 mt-2 hover:underline"
-                  >
-                    Find friends
-                  </Link>
+                <div className="flex flex-col items-center justify-center h-full text-center px-4 py-8 space-y-2">
+                  <Users className="h-8 w-8 text-muted-foreground" />
+                  <p className="text-xs font-mono-label text-muted-foreground">
+                    No friends yet
+                  </p>
+                  <Button asChild size="sm" variant="secondary">
+                    <Link to="/friends">Find friends</Link>
+                  </Button>
                 </div>
               ) : filteredFriends.length === 0 ? (
-                <p className="text-xs text-neo-muted text-center py-6">
+                <p className="text-xs font-mono-label text-muted-foreground text-center py-6">
                   No friends match &quot;{friendFilter}&quot;
                 </p>
               ) : (
-                <div className="p-2 space-y-0.5">
+                <div className="p-2.5 space-y-1.5">
                   {filteredFriends.map((friend) => {
                     const isSelected = selectedFriend?._id === friend._id;
                     const isOnline = onlineFriendIds.has(friend._id);
@@ -344,11 +354,12 @@ export default function Messages() {
                     return (
                       <button
                         key={friend._id}
+                        type="button"
                         onClick={() => setSelectedFriend(friend)}
-                        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-left transition-all ${
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
                           isSelected
-                            ? "bg-zinc-100 dark:bg-zinc-900 neo-border"
-                            : "hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
+                            ? "bg-[var(--nb-butter)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[3px_3px_0_var(--nb-ink)]"
+                            : "bg-card border-transparent hover:border-[var(--nb-border-color)] hover:bg-[var(--nb-mint)]/25"
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -361,22 +372,22 @@ export default function Messages() {
                             {isOnline && (
                               <span
                                 title="Online"
-                                className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-background"
+                                className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-[var(--nb-mint)] border-2 border-[var(--nb-ink)]"
                               />
                             )}
                           </div>
                           <div className="min-w-0">
-                            <p
-                              className={`text-sm truncate ${
-                                isSelected || unreadCount > 0
-                                  ? "font-semibold text-neo-primary"
-                                  : "text-neo-secondary"
-                              }`}
-                            >
+                            <p className="text-xs font-mono-label font-bold truncate">
                               @{friend.username}
                             </p>
                             {snippet && (
-                              <p className="text-[11px] text-neo-muted truncate">
+                              <p
+                                className={`text-[11px] truncate ${
+                                  isSelected
+                                    ? "text-[var(--nb-ink)]/80"
+                                    : "text-muted-foreground"
+                                }`}
+                              >
                                 {friend.lastMessage?.sender === user._id
                                   ? `You: ${snippet}`
                                   : snippet}
@@ -385,7 +396,7 @@ export default function Messages() {
                           </div>
                         </div>
                         {unreadCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-semibold shrink-0">
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--nb-coral)] text-[var(--nb-ink)] border border-[var(--nb-ink)] text-[10px] font-mono-label font-bold shrink-0">
                             {unreadCount}
                           </span>
                         )}
@@ -401,62 +412,72 @@ export default function Messages() {
           <div
             className={`${
               selectedFriend ? "flex" : "hidden md:flex"
-            } flex-1 flex-col min-w-0`}
+            } flex-1 flex-col min-w-0 bg-card`}
           >
             {!selectedFriend ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center px-8">
-                <MessageSquare className="h-12 w-12 text-neo-muted mb-3 opacity-30" />
-                <p className="text-neo-muted text-sm font-medium">
+              <div className="flex-1 flex flex-col items-center justify-center text-center px-8 space-y-3">
+                <div className="w-14 h-14 rounded-2xl bg-[var(--nb-butter)] text-[var(--nb-ink)] border-2 border-[var(--nb-ink)] shadow-[4px_4px_0_var(--nb-ink)] flex items-center justify-center">
+                  <MessageSquare className="h-6 w-6" />
+                </div>
+                <p className="font-display text-lg font-extrabold text-foreground">
                   Select a friend to start chatting
                 </p>
-                <p className="text-xs text-neo-muted mt-1 opacity-70">
+                <p className="text-xs font-mono-label text-muted-foreground">
                   Real-time messages between friends
                 </p>
               </div>
             ) : (
               <>
-                <div className="px-5 py-3 border-b border-dashed border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                <div className="px-5 py-3 border-b-[2.5px] border-[var(--nb-border-color)] bg-[var(--nb-ink)] text-[var(--nb-cream)] flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <button
                       type="button"
                       aria-label="Back to friends list"
-                      className="md:hidden p-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded"
+                      className="md:hidden p-1.5 rounded-lg bg-[var(--nb-butter)] text-[var(--nb-ink)] border border-[var(--nb-ink)] cursor-pointer"
                       onClick={() => setSelectedFriend(null)}
                     >
-                      <ArrowLeft className="h-4 w-4 text-neo-muted" />
+                      <ArrowLeft className="h-4 w-4" />
                     </button>
-                    <div className="relative">
+                    <div className="relative shrink-0">
                       <UserAvatar
                         username={selectedFriend.username}
                         avatar={selectedFriend.avatar}
                         size="md"
                       />
                       {isSelectedOnline && (
-                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
+                        <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-[var(--nb-mint)] border-2 border-[var(--nb-ink)]" />
                       )}
                     </div>
-                    <div>
-                      <p className="text-sm font-semibold text-neo-primary">
+                    <div className="min-w-0">
+                      <p className="text-sm font-mono-label font-bold truncate">
                         @{selectedFriend.username}
                       </p>
-                      <p className="text-xs text-neo-muted">
+                      <span
+                        className={`inline-block mt-0.5 px-2 py-0.2 rounded-full text-[10px] font-mono-label font-bold ${
+                          friendTyping
+                            ? "bg-[var(--nb-butter)] text-[var(--nb-ink)]"
+                            : isSelectedOnline
+                            ? "bg-[var(--nb-mint)] text-[var(--nb-ink)]"
+                            : "bg-white/15 text-[var(--nb-cream)]"
+                        }`}
+                      >
                         {friendTyping
-                          ? "typing..."
+                          ? "TYPING..."
                           : isSelectedOnline
-                          ? "online"
-                          : "offline"}
-                      </p>
+                          ? "ONLINE NOW"
+                          : "OFFLINE"}
+                      </span>
                     </div>
                   </div>
                   <Link
                     to={`/profile/${selectedFriend._id}`}
-                    className="text-xs text-neo-muted hover:text-neo-secondary transition-colors underline"
+                    className="px-3 py-1 rounded-full bg-[var(--nb-sky)] text-[var(--nb-ink)] border-2 border-[var(--nb-cream)] text-xs font-mono-label font-bold hover:-translate-y-px transition-transform shrink-0"
                   >
-                    View profile
+                    Profile
                   </Link>
                 </div>
 
-                <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+                <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
                   {messagesLoading ? (
                     <div className="space-y-3">
                       {[1, 2, 3].map((i) => (
@@ -466,14 +487,14 @@ export default function Messages() {
                             i % 2 === 0 ? "justify-end" : "justify-start"
                           }`}
                         >
-                          <div className="h-9 w-48 skeleton rounded-2xl" />
+                          <div className="h-10 w-48 nb-skeleton rounded-2xl" />
                         </div>
                       ))}
                     </div>
                   ) : messages.length === 0 ? (
-                    <div className="flex-1 flex flex-col items-center justify-center text-center h-full pt-16">
-                      <p className="text-xs text-neo-muted">
-                        No messages yet. Say hello! 👋
+                    <div className="flex-1 flex flex-col items-center justify-center text-center h-full pt-12">
+                      <p className="nb-pill px-4 py-1.5 text-xs bg-[var(--nb-butter)]">
+                        No messages yet — say hello!
                       </p>
                     </div>
                   ) : (
@@ -490,7 +511,7 @@ export default function Messages() {
                       return (
                         <div
                           key={msg._id}
-                          className={`flex items-end gap-2 ${
+                          className={`flex items-end gap-2.5 ${
                             isOwn ? "justify-end" : "justify-start"
                           }`}
                         >
@@ -502,26 +523,35 @@ export default function Messages() {
                             />
                           )}
                           <div
-                            className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed break-words ${
+                            className={`max-w-[75%] px-4 py-2.5 rounded-2xl border-2 text-sm leading-relaxed break-words ${
                               isOwn
-                                ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-br-md"
-                                : "neo-card-dot text-neo-primary rounded-bl-md"
+                                ? "bg-[var(--nb-butter)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[4px_4px_0_var(--nb-mint)] rounded-br-sm"
+                                : "bg-secondary text-secondary-foreground border-[var(--nb-border-color)] shadow-[4px_4px_0_var(--nb-coral)] rounded-bl-sm"
                             }`}
                           >
                             <p>{msg.content}</p>
                             <p
-                              className={`text-[10px] mt-1 ${
+                              className={`text-[10px] font-mono-label mt-1 flex items-center gap-1 ${
                                 isOwn
-                                  ? "text-zinc-400 dark:text-zinc-600"
-                                  : "text-neo-muted"
+                                  ? "text-[var(--nb-ink)]/75"
+                                  : "text-muted-foreground"
                               }`}
                             >
-                              {msg.createdAt
-                                ? formatDistanceToNow(new Date(msg.createdAt), {
-                                    addSuffix: true,
-                                  })
-                                : ""}
-                              {isLastOwn && msg.readAt ? " · Seen" : ""}
+                              <span>
+                                {msg.createdAt
+                                  ? formatDistanceToNow(
+                                      new Date(msg.createdAt),
+                                      {
+                                        addSuffix: true,
+                                      }
+                                    )
+                                  : ""}
+                              </span>
+                              {isLastOwn && msg.readAt && (
+                                <span className="inline-flex items-center gap-0.5 font-bold">
+                                  · <CheckCheck className="h-3 w-3" /> Seen
+                                </span>
+                              )}
                             </p>
                           </div>
                           {isOwn && (
@@ -540,25 +570,25 @@ export default function Messages() {
 
                 <form
                   onSubmit={handleSend}
-                  className="px-4 sm:px-5 py-3.5 border-t border-dashed border-zinc-200 dark:border-zinc-800 flex gap-3 items-center"
+                  className="px-4 sm:px-5 py-3.5 border-t-[2.5px] border-[var(--nb-border-color)] flex gap-2.5 items-center bg-secondary/40"
                 >
-                  <input
+                  <Input
                     ref={inputRef}
                     type="text"
                     value={newMessage}
                     onChange={handleInputChange}
                     placeholder={`Message @${selectedFriend.username}...`}
-                    className="flex-1 neo-input px-4 py-2 text-sm text-neo-primary"
+                    className="flex-1"
                     disabled={isSending}
                     maxLength={1000}
                   />
                   <Button
                     type="submit"
                     disabled={isSending || !newMessage.trim()}
-                    className="h-9 px-4 btn-glass-mono gap-2 shrink-0"
+                    className="gap-2 shrink-0"
                   >
                     <Send className="h-3.5 w-3.5" />
-                    <span className="text-xs">Send</span>
+                    <span>Send</span>
                   </Button>
                 </form>
               </>

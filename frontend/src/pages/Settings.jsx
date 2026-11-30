@@ -8,6 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Sun, Moon, Monitor } from "lucide-react";
+
+const THEME_OPTIONS = [
+  { value: "light", label: "Daylight Paper", icon: Sun, tone: "bg-[var(--nb-butter)]" },
+  { value: "dark", label: "Midnight Club", icon: Moon, tone: "bg-[var(--nb-lavender)]" },
+  { value: "system", label: "System Default", icon: Monitor, tone: "bg-[var(--nb-sky)]" },
+];
 
 export default function Settings() {
   const { user, logout, updateUser } = useAuth();
@@ -23,7 +30,6 @@ export default function Settings() {
   const [profileErr, setProfileErr] = useState("");
   const [profileLoading, setProfileLoading] = useState(false);
 
-  // Sync latest profile from backend on mount
   useEffect(() => {
     if (!user?._id) return;
     userAPI
@@ -158,43 +164,79 @@ export default function Settings() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">Settings</h1>
+    <div className="max-w-2xl mx-auto py-4 space-y-6">
+      <div className="flex items-center gap-3 flex-wrap">
+        <h1 className="font-display text-3xl font-extrabold text-foreground">
+          Settings
+        </h1>
+        <span className="nb-pill px-3 py-1 text-xs bg-[var(--nb-butter)]">
+          PREFERENCES
+        </span>
+      </div>
 
       {/* Theme */}
-      <Card>
+      <Card className="shadow-[7px_7px_0_var(--nb-butter)]">
         <CardHeader>
-          <CardTitle className="text-lg">Theme</CardTitle>
+          <span className="nb-pill px-2.5 py-0.5 text-[10px] bg-[var(--nb-mint)] w-fit">
+            APPEARANCE
+          </span>
+          <CardTitle className="font-display text-xl font-extrabold">
+            Theme
+          </CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="max-w-xs space-y-2">
-            <select
-              aria-label="Theme"
-              className="w-full px-3 py-2 border border-input rounded-md bg-background text-foreground text-sm"
-              value={theme}
-              onChange={(e) => setTheme(e.target.value)}
-            >
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="system">System Default</option>
-            </select>
-            <p className="text-xs text-muted-foreground">
-              Your preference is saved for future visits.
-            </p>
+        <CardContent className="space-y-3">
+          <div
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+            role="group"
+            aria-label="Theme"
+          >
+            {THEME_OPTIONS.map((opt) => {
+              const Icon = opt.icon;
+              const isSelected = theme === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setTheme(opt.value)}
+                  className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border-2 font-mono-label text-xs font-bold transition-all cursor-pointer ${
+                    isSelected
+                      ? `${opt.tone} text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[3px_3px_0_var(--nb-ink)]`
+                      : "bg-secondary text-secondary-foreground border-[var(--nb-border-color)] hover:bg-[var(--nb-butter)]/60 hover:text-[var(--nb-ink)]"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
+          <p className="text-xs font-mono-label text-muted-foreground">
+            Your preference is saved for future visits.
+          </p>
         </CardContent>
       </Card>
 
       {/* Profile */}
-      <Card>
+      <Card className="shadow-[7px_7px_0_var(--nb-sky)]">
         <CardHeader>
-          <CardTitle className="text-lg">Profile</CardTitle>
+          <span className="nb-pill px-2.5 py-0.5 text-[10px] bg-[var(--nb-sky)] w-fit">
+            IDENTITY
+          </span>
+          <CardTitle className="font-display text-xl font-extrabold">
+            Profile
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleProfileSave} className="space-y-4">
             {user?.email && (
               <div className="space-y-1.5">
-                <Label htmlFor="settings-email">Account Email</Label>
+                <Label
+                  htmlFor="settings-email"
+                  className="font-mono-label text-xs font-bold uppercase"
+                >
+                  Account Email
+                </Label>
                 <Input
                   id="settings-email"
                   value={user.email}
@@ -204,7 +246,12 @@ export default function Settings() {
               </div>
             )}
             <div className="space-y-1.5">
-              <Label htmlFor="settings-username">Username</Label>
+              <Label
+                htmlFor="settings-username"
+                className="font-mono-label text-xs font-bold uppercase"
+              >
+                Username
+              </Label>
               <Input
                 id="settings-username"
                 name="username"
@@ -216,7 +263,12 @@ export default function Settings() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="settings-bio">Bio</Label>
+              <Label
+                htmlFor="settings-bio"
+                className="font-mono-label text-xs font-bold uppercase"
+              >
+                Bio
+              </Label>
               <Textarea
                 id="settings-bio"
                 name="bio"
@@ -227,7 +279,12 @@ export default function Settings() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="settings-avatar">Avatar URL</Label>
+              <Label
+                htmlFor="settings-avatar"
+                className="font-mono-label text-xs font-bold uppercase"
+              >
+                Avatar URL
+              </Label>
               <Input
                 id="settings-avatar"
                 name="avatar"
@@ -242,12 +299,12 @@ export default function Settings() {
               {profileLoading ? "Saving..." : "Save Profile"}
             </Button>
             {profileMsg && (
-              <p className="text-emerald-600 dark:text-emerald-400 text-sm">
+              <p className="nb-pill px-3 py-1 text-xs bg-[var(--nb-mint)]">
                 {profileMsg}
               </p>
             )}
             {profileErr && (
-              <p className="text-red-600 dark:text-red-400 text-sm">
+              <p className="nb-pill px-3 py-1 text-xs bg-[var(--nb-coral)]">
                 {profileErr}
               </p>
             )}
@@ -256,14 +313,24 @@ export default function Settings() {
       </Card>
 
       {/* Change Password */}
-      <Card>
+      <Card className="shadow-[7px_7px_0_var(--nb-lavender)]">
         <CardHeader>
-          <CardTitle className="text-lg">Change Password</CardTitle>
+          <span className="nb-pill px-2.5 py-0.5 text-[10px] bg-[var(--nb-lavender)] w-fit">
+            SECURITY
+          </span>
+          <CardTitle className="font-display text-xl font-extrabold">
+            Change Password
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handlePasswordSave} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="current-password">Current Password</Label>
+              <Label
+                htmlFor="current-password"
+                className="font-mono-label text-xs font-bold uppercase"
+              >
+                Current Password
+              </Label>
               <Input
                 id="current-password"
                 name="current"
@@ -274,7 +341,12 @@ export default function Settings() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-password">New Password</Label>
+              <Label
+                htmlFor="new-password"
+                className="font-mono-label text-xs font-bold uppercase"
+              >
+                New Password
+              </Label>
               <Input
                 id="new-password"
                 name="new"
@@ -287,7 +359,12 @@ export default function Settings() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="confirm-password">Confirm New Password</Label>
+              <Label
+                htmlFor="confirm-password"
+                className="font-mono-label text-xs font-bold uppercase"
+              >
+                Confirm New Password
+              </Label>
               <Input
                 id="confirm-password"
                 name="confirm"
@@ -301,12 +378,14 @@ export default function Settings() {
               {pwLoading ? "Saving..." : "Change Password"}
             </Button>
             {pwMsg && (
-              <p className="text-emerald-600 dark:text-emerald-400 text-sm">
+              <p className="nb-pill px-3 py-1 text-xs bg-[var(--nb-mint)]">
                 {pwMsg}
               </p>
             )}
             {pwErr && (
-              <p className="text-red-600 dark:text-red-400 text-sm">{pwErr}</p>
+              <p className="nb-pill px-3 py-1 text-xs bg-[var(--nb-coral)]">
+                {pwErr}
+              </p>
             )}
           </form>
         </CardContent>
@@ -315,26 +394,33 @@ export default function Settings() {
       {/* Blocked Users */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Blocked Users</CardTitle>
+          <span className="nb-pill px-2.5 py-0.5 text-[10px] bg-[var(--nb-peach)] w-fit">
+            MODERATION
+          </span>
+          <CardTitle className="font-display text-xl font-extrabold">
+            Blocked Users
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {blockedErr && (
-            <p className="text-red-600 dark:text-red-400 text-sm mb-3">
+            <p className="nb-pill px-3 py-1 text-xs bg-[var(--nb-coral)] mb-3">
               {blockedErr}
             </p>
           )}
           {blockedLoading ? (
-            <p className="text-sm text-muted-foreground">Loading...</p>
+            <p className="text-xs font-mono-label text-muted-foreground">
+              Loading...
+            </p>
           ) : blockedUsers.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs font-mono-label text-muted-foreground">
               You haven&apos;t blocked anyone.
             </p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {blockedUsers.map((blocked) => (
                 <div
                   key={blocked._id}
-                  className="flex items-center justify-between p-2.5 rounded-md border border-border"
+                  className="flex items-center justify-between p-3 rounded-xl border-2 border-[var(--nb-border-color)] bg-secondary"
                 >
                   <div className="flex items-center gap-2.5">
                     <UserAvatar
@@ -342,7 +428,7 @@ export default function Settings() {
                       avatar={blocked.avatar}
                       size="sm"
                     />
-                    <span className="text-sm font-medium">
+                    <span className="text-sm font-mono-label font-bold">
                       @{blocked.username}
                     </span>
                   </div>
@@ -361,13 +447,16 @@ export default function Settings() {
       </Card>
 
       {/* Danger Zone */}
-      <Card className="border-red-300 dark:border-red-900/60">
+      <Card className="border-[var(--nb-coral)] shadow-[7px_7px_0_var(--nb-coral)]">
         <CardHeader>
-          <CardTitle className="text-lg text-red-600 dark:text-red-400">
-            Danger Zone
+          <span className="nb-pill px-2.5 py-0.5 text-[10px] bg-[var(--nb-coral)] w-fit">
+            DANGER ZONE
+          </span>
+          <CardTitle className="font-display text-xl font-extrabold">
+            Delete Account
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2">
+        <CardContent className="space-y-2.5">
           <Button
             variant="destructive"
             onClick={handleDeleteAccount}
@@ -376,11 +465,11 @@ export default function Settings() {
             {deleteLoading ? "Deleting..." : "Delete Account"}
           </Button>
           {deleteErr && (
-            <p className="text-red-600 dark:text-red-400 text-sm">
+            <p className="nb-pill px-3 py-1 text-xs bg-[var(--nb-coral)]">
               {deleteErr}
             </p>
           )}
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs font-mono-label text-muted-foreground">
             This action is irreversible and removes your account, whispers, and
             messages.
           </p>

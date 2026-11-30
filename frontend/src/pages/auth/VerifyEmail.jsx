@@ -9,9 +9,9 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import whispMascot from "@/assets/whisp-mascot.png";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 
 export default function VerifyEmail() {
@@ -67,27 +67,45 @@ export default function VerifyEmail() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <Card className="w-full max-w-md">
+    <div className="min-h-screen nb-canvas-dots flex flex-col items-center justify-center p-4 gap-6">
+      <Link
+        to="/"
+        className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[var(--nb-ink)] text-[var(--nb-cream)] border-2 border-[var(--nb-border-color)] shadow-[4px_4px_0_var(--nb-butter)] font-display font-extrabold text-lg"
+      >
+        <img src={whispMascot} alt="" className="w-6 h-6 object-contain" />
+        <span>WHISP</span>
+      </Link>
+
+      <Card className="w-full max-w-md shadow-[9px_9px_0_var(--nb-lavender)] animate-scale-in">
         <CardHeader>
-          <CardTitle>Email Verification</CardTitle>
+          <span className="nb-pill px-3 py-1 text-[11px] bg-[var(--nb-sky)] w-fit mb-2">
+            ACCOUNT CHECK
+          </span>
+          <h1
+            data-slot="card-title"
+            className="font-display text-2xl font-extrabold leading-none"
+          >
+            Email Verification
+          </h1>
           <CardDescription>Verifying your email address...</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {status === "loading" && (
             <div className="flex flex-col items-center justify-center py-8">
-              <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-              <p className="text-muted-foreground">Verifying your email...</p>
+              <Loader2 className="h-12 w-12 animate-spin text-foreground mb-4" />
+              <p className="text-muted-foreground font-mono-label text-xs">
+                Verifying your email...
+              </p>
             </div>
           )}
 
           {status === "success" && (
-            <Alert className="border-green-500 bg-green-50 dark:bg-green-950/30">
-              <CheckCircle2 className="h-4 w-4 text-green-600" />
-              <AlertDescription className="text-green-800 dark:text-green-300">
+            <Alert className="bg-[var(--nb-mint)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[4px_4px_0_var(--nb-ink)]">
+              <CheckCircle2 className="h-4 w-4 text-[var(--nb-ink)]" />
+              <AlertDescription className="text-[var(--nb-ink)] font-medium">
                 {message}
                 <br />
-                <span className="text-sm text-green-600 dark:text-green-400 mt-2 inline-block">
+                <span className="text-xs font-mono-label font-bold mt-2 inline-block">
                   Redirecting to login page...
                 </span>
               </AlertDescription>
@@ -101,7 +119,7 @@ export default function VerifyEmail() {
                 <AlertDescription>{message}</AlertDescription>
               </Alert>
 
-              <form onSubmit={handleResend} className="space-y-2 pt-2">
+              <form onSubmit={handleResend} className="space-y-2.5 pt-2">
                 <p className="text-xs text-muted-foreground">
                   Need a fresh link? Enter your email to resend verification:
                 </p>
@@ -118,7 +136,7 @@ export default function VerifyEmail() {
                   </Button>
                 </div>
                 {resendFeedback && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs font-mono-label font-bold text-foreground">
                     {resendFeedback}
                   </p>
                 )}
@@ -133,11 +151,11 @@ export default function VerifyEmail() {
             </Button>
           )}
           {status === "error" && (
-            <div className="flex gap-2 w-full">
+            <div className="flex gap-2.5 w-full">
               <Button asChild className="flex-1" variant="outline">
                 <Link to="/login">Back to Login</Link>
               </Button>
-              <Button asChild className="flex-1" variant="outline">
+              <Button asChild className="flex-1" variant="secondary">
                 <Link to="/register">Register</Link>
               </Button>
             </div>

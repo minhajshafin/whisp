@@ -131,28 +131,39 @@ const Navbar = () => {
     }
   };
 
+  const navPillClass = (isActive) =>
+    `px-3 py-1.5 text-xs font-mono-label font-bold rounded-full border-2 transition-[translate,box-shadow,background-color,color,border-color] duration-150 flex items-center gap-1.5 ${
+      isActive
+        ? "bg-[var(--nb-mint)] text-[var(--nb-ink)] border-[var(--nb-mint)] shadow-[2px_2px_0_var(--nb-coral)]"
+        : "text-[var(--nb-cream)] border-transparent hover:bg-[var(--nb-butter)] hover:text-[var(--nb-ink)] hover:border-[var(--nb-butter)] hover:-translate-y-px"
+    }`;
+
   return (
-    <nav className="sticky top-0 z-50 px-3 sm:px-4 pt-3 sm:pt-4">
-      <div className="neo-glass-navbar max-w-6xl mx-auto px-4 sm:px-6 py-2.5 sm:py-3">
+    <header className="sticky top-0 z-50 bg-[var(--nb-ink)] text-[var(--nb-cream)] border-b-[3px] border-[var(--nb-ink)] dark:border-[var(--nb-butter)]">
+      <nav
+        aria-label="Primary"
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5"
+      >
         <div className="flex flex-wrap justify-between items-center gap-3">
-          {/* Logo */}
-          <Link to="/" className="flex items-center gap-2.5 group">
-            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-zinc-950 border border-zinc-800 p-1 shrink-0 transition-transform group-hover:-rotate-6">
-              <img
-                src={whispMascot}
-                alt=""
-                width={24}
-                height={24}
-                className="w-full h-full object-contain"
-              />
-            </span>
-            <span className="text-xl sm:text-2xl font-semibold text-neo-primary transition-all">
-              Whisp
+          {/* Mascot Brand */}
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 group focus-visible:outline-2 focus-visible:outline-[var(--nb-butter)] focus-visible:outline-offset-4 rounded-lg"
+          >
+            <img
+              src={whispMascot}
+              alt=""
+              width={34}
+              height={34}
+              className="w-8 h-8 sm:w-9 sm:h-9 object-contain transition-transform duration-150 group-hover:-rotate-6 group-hover:scale-105"
+            />
+            <span className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--nb-cream)]">
+              WHISP
             </span>
           </Link>
 
           {/* Navigation & Search */}
-          <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
             {user && (
               <>
                 {/* Search Bar */}
@@ -162,38 +173,38 @@ const Navbar = () => {
                 >
                   <form onSubmit={handleSearch} className="flex items-center">
                     <div className="relative w-full sm:w-52 md:w-64">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neo-muted" />
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--nb-ink-soft)]" />
                       <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Find friends..."
                         aria-label="Search users"
-                        className="pl-9 pr-3 py-1.5 w-full neo-input text-neo-primary placeholder:text-neo-muted"
+                        className="pl-9 pr-3.5 py-1.5 w-full rounded-full bg-[var(--nb-cream)] text-[var(--nb-ink)] placeholder:text-[var(--nb-ink-soft)] border-2 border-[var(--nb-cream)] text-xs font-medium shadow-[2px_2px_0_var(--nb-butter)] focus:outline-none focus:ring-2 focus:ring-[var(--nb-mint)]"
                         disabled={isSearching}
                       />
                     </div>
                   </form>
                   {searchError && (
-                    <div className="absolute top-full left-0 mt-2 px-3 py-2 bg-red-50 dark:bg-red-950/80 text-red-600 dark:text-red-400 text-xs rounded-lg border border-red-200 dark:border-red-900 z-50">
+                    <div className="absolute top-full left-0 mt-2 px-3 py-2 bg-[var(--nb-coral)] text-[var(--nb-ink)] text-xs font-bold rounded-xl border-2 border-[var(--nb-ink)] shadow-[4px_4px_0_var(--nb-ink)] z-50">
                       {searchError}
                     </div>
                   )}
                   {showDropdown && searchResults.length > 0 && (
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-lg shadow-lg overflow-hidden z-50">
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-card text-card-foreground border-[2.5px] border-[var(--nb-border-color)] rounded-2xl shadow-[6px_6px_0_var(--nb-sky)] overflow-hidden z-50">
                       {searchResults.map((match) => (
                         <button
                           key={match._id}
                           type="button"
                           onClick={() => selectResult(match._id)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-xs hover:bg-muted transition-colors"
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left text-xs hover:bg-[var(--nb-butter)] hover:text-[var(--nb-ink)] transition-colors"
                         >
                           <UserAvatar
                             username={match.username}
                             avatar={match.avatar}
                             size="xs"
                           />
-                          <span className="font-medium text-foreground truncate">
+                          <span className="font-mono-label font-bold truncate">
                             @{match.username}
                           </span>
                         </button>
@@ -203,30 +214,26 @@ const Navbar = () => {
                 </div>
 
                 {/* Navigation Links */}
-                <div className="flex items-center gap-1 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <Link
                     to="/timeline"
-                    className={`px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-full transition-all text-neo-secondary relative ${
+                    className={navPillClass(
                       location.pathname === "/timeline" ||
-                      location.pathname === "/"
-                        ? "text-zinc-900 dark:text-zinc-100 nav-active"
-                        : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                    }`}
+                        location.pathname === "/"
+                    )}
                   >
                     Timeline
                   </Link>
                   <Link
                     to="/friends"
-                    className={`px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-full transition-all flex items-center gap-1.5 text-neo-secondary relative ${
+                    className={navPillClass(
                       location.pathname.startsWith("/friends")
-                        ? "text-zinc-900 dark:text-zinc-100 nav-active"
-                        : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                    }`}
+                    )}
                   >
                     <Users className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Friends</span>
                     {pendingFriendRequests > 0 && (
-                      <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[10px] font-semibold leading-4">
+                      <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-[var(--nb-butter)] text-[var(--nb-ink)] border border-[var(--nb-ink)] text-[10px] font-bold leading-4">
                         {pendingFriendRequests > 99
                           ? "99+"
                           : pendingFriendRequests}
@@ -235,18 +242,16 @@ const Navbar = () => {
                   </Link>
                   <Link
                     to="/messages"
-                    className={`px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-full transition-all flex items-center gap-1.5 text-neo-secondary relative ${
+                    className={navPillClass(
                       location.pathname.startsWith("/messages")
-                        ? "text-zinc-900 dark:text-zinc-100 nav-active"
-                        : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                    }`}
+                    )}
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Messages</span>
                     {totalUnreadMessages > 0 && (
                       <span
                         data-testid="unread-messages-badge"
-                        className="ml-0.5 px-1.5 py-0.2 rounded-full bg-violet-600 text-white text-[10px] font-semibold leading-4"
+                        className="ml-0.5 px-1.5 py-0.2 rounded-full bg-[var(--nb-coral)] text-[var(--nb-ink)] border border-[var(--nb-ink)] text-[10px] font-bold leading-4"
                       >
                         {totalUnreadMessages > 99 ? "99+" : totalUnreadMessages}
                       </span>
@@ -259,13 +264,13 @@ const Navbar = () => {
                       type="button"
                       aria-label="Notifications"
                       onClick={() => setShowNotifications((prev) => !prev)}
-                      className="relative p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-all"
+                      className="relative p-2 rounded-full border-2 border-transparent text-[var(--nb-cream)] hover:bg-[var(--nb-butter)] hover:text-[var(--nb-ink)] hover:border-[var(--nb-butter)] transition-colors cursor-pointer"
                     >
-                      <Bell className="h-3.5 w-3.5 text-neo-muted" />
+                      <Bell className="h-4 w-4" />
                       {unreadNotifications > 0 && (
                         <span
                           data-testid="unread-notifications-badge"
-                          className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center"
+                          className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--nb-coral)] text-[var(--nb-ink)] border border-[var(--nb-ink)] text-[9px] font-mono-label font-bold flex items-center justify-center"
                         >
                           {unreadNotifications > 9 ? "9+" : unreadNotifications}
                         </span>
@@ -273,26 +278,26 @@ const Navbar = () => {
                     </button>
 
                     {showNotifications && (
-                      <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-card border border-border rounded-lg shadow-xl overflow-hidden z-50">
-                        <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
-                          <span className="text-xs font-semibold text-foreground">
+                      <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-card text-card-foreground border-[2.5px] border-[var(--nb-border-color)] rounded-2xl shadow-[8px_8px_0_var(--nb-sky)] overflow-hidden z-50">
+                        <div className="flex items-center justify-between px-4 py-3 border-b-2 border-[var(--nb-border-color)] bg-[var(--nb-butter)] text-[var(--nb-ink)]">
+                          <span className="font-display text-sm font-extrabold">
                             Notifications
                           </span>
-                          <div className="flex items-center gap-2 text-[11px]">
+                          <div className="flex items-center gap-2 text-[11px] font-mono-label font-bold">
                             {unreadNotifications > 0 && (
                               <button
                                 type="button"
                                 onClick={markAllNotificationsRead}
-                                className="text-violet-600 dark:text-violet-400 hover:underline"
+                                className="underline hover:opacity-80 cursor-pointer"
                               >
-                                Mark all read
+                                Mark read
                               </button>
                             )}
                             {notifications.length > 0 && (
                               <button
                                 type="button"
                                 onClick={clearAllNotifications}
-                                className="text-muted-foreground hover:text-foreground"
+                                className="underline hover:opacity-80 cursor-pointer"
                               >
                                 Clear
                               </button>
@@ -300,9 +305,9 @@ const Navbar = () => {
                           </div>
                         </div>
 
-                        <div className="max-h-80 overflow-y-auto divide-y divide-border">
+                        <div className="max-h-80 overflow-y-auto divide-y-2 divide-dashed divide-[var(--nb-border-color)]/25">
                           {notifications.length === 0 ? (
-                            <p className="text-xs text-muted-foreground text-center py-6">
+                            <p className="text-xs text-muted-foreground font-mono-label text-center py-6">
                               No notifications yet
                             </p>
                           ) : (
@@ -311,8 +316,10 @@ const Navbar = () => {
                                 key={notif._id}
                                 type="button"
                                 onClick={() => handleNotificationClick(notif)}
-                                className={`w-full flex items-start gap-2.5 px-3 py-2.5 text-left hover:bg-muted transition-colors ${
-                                  !notif.read ? "bg-violet-50/40 dark:bg-violet-950/20" : ""
+                                className={`w-full flex items-start gap-2.5 px-3.5 py-2.5 text-left hover:bg-muted transition-colors cursor-pointer ${
+                                  !notif.read
+                                    ? "bg-[var(--nb-mint)]/20 dark:bg-[var(--nb-mint)]/10"
+                                    : ""
                                 }`}
                               >
                                 <UserAvatar
@@ -322,7 +329,7 @@ const Navbar = () => {
                                 />
                                 <div className="flex-1 min-w-0">
                                   <p className="text-xs text-foreground leading-snug">
-                                    <span className="font-semibold">
+                                    <span className="font-mono-label font-bold">
                                       @{notif.actor?.username || "someone"}
                                     </span>{" "}
                                     {NOTIFICATION_LABELS[notif.type] ||
@@ -333,7 +340,7 @@ const Navbar = () => {
                                       {notif.message}
                                     </p>
                                   )}
-                                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                                  <p className="text-[10px] font-mono-label text-muted-foreground mt-0.5">
                                     {notif.createdAt
                                       ? formatDistanceToNow(
                                           new Date(notif.createdAt),
@@ -343,7 +350,7 @@ const Navbar = () => {
                                   </p>
                                 </div>
                                 {!notif.read && (
-                                  <span className="w-2 h-2 rounded-full bg-violet-600 mt-1 shrink-0" />
+                                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--nb-coral)] border border-[var(--nb-ink)] mt-1 shrink-0" />
                                 )}
                               </button>
                             ))
@@ -355,11 +362,9 @@ const Navbar = () => {
 
                   <Link
                     to={`/profile/${user._id}`}
-                    className={`px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-full transition-all flex items-center gap-1.5 text-neo-secondary relative ${
+                    className={navPillClass(
                       location.pathname === `/profile/${user._id}`
-                        ? "text-zinc-900 dark:text-zinc-100 nav-active"
-                        : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                    }`}
+                    )}
                   >
                     <User className="h-3.5 w-3.5" />
                     <span className="max-w-[90px] truncate">
@@ -369,51 +374,46 @@ const Navbar = () => {
                   <Link
                     to="/settings"
                     aria-label="Settings"
-                    className={`p-1.5 rounded-full transition-all relative ${
+                    className={`p-2 rounded-full border-2 transition-colors ${
                       location.pathname === "/settings"
-                        ? "nav-active"
-                        : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                        ? "bg-[var(--nb-sky)] text-[var(--nb-ink)] border-[var(--nb-sky)] shadow-[2px_2px_0_var(--nb-coral)]"
+                        : "text-[var(--nb-cream)] border-transparent hover:bg-[var(--nb-sky)] hover:text-[var(--nb-ink)] hover:border-[var(--nb-sky)]"
                     }`}
                   >
-                    <SettingsIcon
-                      className={`h-3.5 w-3.5 ${
-                        location.pathname === "/settings"
-                          ? "text-zinc-900 dark:text-zinc-100"
-                          : "text-neo-muted"
-                      }`}
-                    />
+                    <SettingsIcon className="h-4 w-4" />
                   </Link>
                   <button
+                    type="button"
                     onClick={handleLogout}
                     aria-label="Log out"
                     title="Log out"
-                    className="p-1.5 rounded-full hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 transition-all"
+                    className="p-2 rounded-full border-2 border-transparent text-[var(--nb-cream)] hover:bg-[var(--nb-coral)] hover:text-[var(--nb-ink)] hover:border-[var(--nb-coral)] transition-colors cursor-pointer"
                   >
-                    <LogOut className="h-3.5 w-3.5 text-neo-muted" />
+                    <LogOut className="h-4 w-4" />
                   </button>
                 </div>
               </>
             )}
             {!user && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <Link
                   to="/login"
-                  className="px-4 py-1.5 text-xs font-medium rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-all text-neo-secondary"
+                  className="px-4 py-1.5 text-xs font-display font-extrabold rounded-xl bg-[var(--nb-cream)] text-[var(--nb-ink)] border-2 border-[var(--nb-cream)] shadow-[2px_2px_0_var(--nb-butter)] hover:-translate-x-px hover:-translate-y-px transition-transform"
                 >
-                  Login
+                  Sign in
                 </Link>
                 <Link
                   to="/register"
-                  className="px-4 py-1.5 text-xs font-medium rounded-full accent-bg text-white hover:opacity-90 transition-all btn-neo glow-hover"
+                  className="px-4 py-1.5 text-xs font-display font-extrabold rounded-xl bg-[var(--nb-mint)] text-[var(--nb-ink)] border-2 border-[var(--nb-butter)] shadow-[2px_2px_0_var(--nb-coral)] hover:-translate-x-px hover:-translate-y-px transition-transform"
                 >
-                  Register
+                  Join circle
                 </Link>
               </div>
             )}
           </div>
         </div>
-      </div>
-    </nav>
+      </nav>
+    </header>
   );
 };
 

@@ -10,9 +10,9 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import whispMascot from "@/assets/whisp-mascot.png";
 
 export default function ResetPassword() {
   const { token } = useParams();
@@ -44,11 +44,29 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <Card className="w-full max-w-md">
+    <div className="min-h-screen nb-canvas-dots flex flex-col items-center justify-center p-4 gap-6">
+      <Link
+        to="/"
+        className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[var(--nb-ink)] text-[var(--nb-cream)] border-2 border-[var(--nb-border-color)] shadow-[4px_4px_0_var(--nb-butter)] font-display font-extrabold text-lg"
+      >
+        <img src={whispMascot} alt="" className="w-6 h-6 object-contain" />
+        <span>WHISP</span>
+      </Link>
+
+      <Card className="w-full max-w-md shadow-[9px_9px_0_var(--nb-coral)] animate-scale-in">
         <CardHeader>
-          <CardTitle>Reset Password</CardTitle>
-          <CardDescription>Choose a new password for your account.</CardDescription>
+          <span className="nb-pill px-3 py-1 text-[11px] bg-[var(--nb-lavender)] w-fit mb-2">
+            NEW PASSWORD
+          </span>
+          <h1
+            data-slot="card-title"
+            className="font-display text-2xl font-extrabold leading-none"
+          >
+            Reset Password
+          </h1>
+          <CardDescription>
+            Choose a new password for your account.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -58,12 +76,19 @@ export default function ResetPassword() {
               </Alert>
             )}
             {message && (
-              <Alert>
-                <AlertDescription>{message}</AlertDescription>
+              <Alert className="bg-[var(--nb-mint)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[4px_4px_0_var(--nb-ink)]">
+                <AlertDescription className="text-[var(--nb-ink)] font-medium">
+                  {message}
+                </AlertDescription>
               </Alert>
             )}
             <div className="space-y-1.5">
-              <Label htmlFor="new-pw">New Password</Label>
+              <Label
+                htmlFor="new-pw"
+                className="font-mono-label text-xs font-bold uppercase"
+              >
+                New Password
+              </Label>
               <Input
                 id="new-pw"
                 type="password"
@@ -75,7 +100,12 @@ export default function ResetPassword() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="confirm-pw">Confirm Password</Label>
+              <Label
+                htmlFor="confirm-pw"
+                className="font-mono-label text-xs font-bold uppercase"
+              >
+                Confirm Password
+              </Label>
               <Input
                 id="confirm-pw"
                 type="password"
@@ -86,7 +116,7 @@ export default function ResetPassword() {
                 required
               />
             </div>
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" size="lg" className="w-full" disabled={loading}>
               {loading ? "Resetting..." : "Reset Password"}
             </Button>
           </form>
@@ -94,9 +124,9 @@ export default function ResetPassword() {
         <CardFooter>
           <Link
             to="/login"
-            className="text-sm text-muted-foreground hover:text-foreground underline mx-auto"
+            className="text-xs font-mono-label font-bold text-muted-foreground hover:text-foreground underline underline-offset-4 mx-auto"
           >
-            Back to Login
+            ← Back to Login
           </Link>
         </CardFooter>
       </Card>

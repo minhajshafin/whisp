@@ -6,8 +6,26 @@ const SIZE_CLASSES = {
   md: "w-8 h-8 text-sm",
   lg: "w-10 h-10 text-sm",
   xl: "w-12 h-12 text-lg",
-  "2xl": "w-24 h-24 text-3xl font-bold",
+  "2xl": "w-24 h-24 text-3xl",
 };
+
+const AVATAR_TONES = [
+  "bg-[var(--nb-mint)]",
+  "bg-[var(--nb-butter)]",
+  "bg-[var(--nb-sky)]",
+  "bg-[var(--nb-lavender)]",
+  "bg-[var(--nb-peach)]",
+  "bg-[var(--nb-coral)]",
+];
+
+function pickTone(username) {
+  if (!username) return AVATAR_TONES[0];
+  let sum = 0;
+  for (let i = 0; i < username.length; i += 1) {
+    sum += username.charCodeAt(i);
+  }
+  return AVATAR_TONES[sum % AVATAR_TONES.length];
+}
 
 export default function UserAvatar({
   username,
@@ -18,6 +36,7 @@ export default function UserAvatar({
   const [imgFailed, setImgFailed] = useState(false);
   const sizeClass = SIZE_CLASSES[size] || SIZE_CLASSES.md;
   const initial = username?.[0]?.toUpperCase() || "?";
+  const toneClass = pickTone(username);
 
   if (avatar && !imgFailed) {
     return (
@@ -25,14 +44,14 @@ export default function UserAvatar({
         src={avatar}
         alt={`@${username || "user"}`}
         onError={() => setImgFailed(true)}
-        className={`${sizeClass} rounded-full object-cover ring-1 ring-border shrink-0 ${className}`}
+        className={`${sizeClass} rounded-full object-cover border-2 border-[var(--nb-border-color)] shrink-0 ${className}`}
       />
     );
   }
 
   return (
     <div
-      className={`${sizeClass} rounded-full bg-linear-to-br from-violet-100 to-purple-100 dark:from-violet-950 dark:to-purple-950 flex items-center justify-center text-violet-700 dark:text-violet-300 font-medium ring-1 ring-violet-200 dark:ring-violet-800 shrink-0 ${className}`}
+      className={`${sizeClass} rounded-full ${toneClass} text-[var(--nb-ink)] border-2 border-[var(--nb-border-color)] flex items-center justify-center font-display font-extrabold shrink-0 ${className}`}
     >
       {initial}
     </div>

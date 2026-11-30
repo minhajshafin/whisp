@@ -162,45 +162,42 @@ export default function WhisperCard({
   const isPopular = totalEngagement >= 5;
 
   return (
-    <Card className="mb-4 neo-card-dot overflow-visible animate-slide-up group">
-      <CardHeader className="pb-3 px-5 pt-4">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <Link to={`/profile/${ownerId}`} className="neo-avatar rounded-full">
+    <Card className="mb-5 py-0 nb-card-interactive overflow-visible animate-slide-up group">
+      <CardHeader className="pb-2 px-5 pt-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link to={`/profile/${ownerId}`} className="shrink-0">
               <UserAvatar
                 username={whisper.user?.username}
                 avatar={whisper.user?.avatar}
                 size="lg"
               />
             </Link>
-            <div>
-              <div className="flex items-center gap-1.5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Link
                   to={`/profile/${ownerId}`}
-                  className="font-medium text-sm text-neo-primary hover:underline transition-colors"
+                  className="font-mono-label font-bold text-sm text-foreground hover:underline underline-offset-4 truncate"
                 >
                   @{whisper.user?.username || "unknown"}
                 </Link>
+                {isPopular && (
+                  <span className="nb-pill px-2 py-0.5 text-[10px] bg-[var(--nb-butter)]">
+                    <TrendingUp className="h-3 w-3" />
+                    Popular
+                  </span>
+                )}
               </div>
-              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                <Clock className="h-3 w-3 text-neo-muted" />
+              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap text-xs font-mono-label text-muted-foreground">
+                <Clock className="h-3 w-3" />
                 <Link
                   to={`/whispers/${whisper._id}`}
-                  className="text-xs text-neo-muted hover:underline"
+                  className="hover:underline"
                 >
                   {timeAgo}
                 </Link>
                 {whisper.editedAt && (
-                  <span className="text-[11px] text-neo-muted">(edited)</span>
-                )}
-                {isPopular && (
-                  <>
-                    <span className="text-neo-muted">•</span>
-                    <div className="flex items-center gap-1 text-xs text-violet-600 dark:text-violet-400">
-                      <TrendingUp className="h-3 w-3" />
-                      <span className="font-medium">Popular</span>
-                    </div>
-                  </>
+                  <span className="text-[11px]">(edited)</span>
                 )}
               </div>
             </div>
@@ -210,20 +207,19 @@ export default function WhisperCard({
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               aria-label="Whisper actions"
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="h-7 w-7 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
             >
-              <MoreVertical className="h-3.5 w-3.5 text-neo-muted" />
+              <MoreVertical className="h-4 w-4" />
             </Button>
 
             {menuOpen && (
-              <div className="absolute right-0 mt-1 w-44 rounded-lg border border-border bg-card shadow-lg py-1 z-30 text-xs">
+              <div className="absolute right-0 mt-1.5 w-48 rounded-2xl border-[2.5px] border-[var(--nb-border-color)] bg-card text-card-foreground shadow-[6px_6px_0_var(--nb-sky)] py-1.5 z-30 text-xs font-mono-label font-bold">
                 <Link
                   to={`/whispers/${whisper._id}`}
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 hover:bg-muted text-foreground"
+                  className="flex items-center gap-2 px-3.5 py-2 hover:bg-[var(--nb-butter)] hover:text-[var(--nb-ink)] transition-colors"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   View thread
@@ -232,7 +228,7 @@ export default function WhisperCard({
                   <button
                     type="button"
                     onClick={handleStartEdit}
-                    className="w-full flex items-center gap-2 px-3 py-2 hover:bg-muted text-foreground text-left"
+                    className="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-[var(--nb-sky)] hover:text-[var(--nb-ink)] text-left transition-colors cursor-pointer"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                     Edit whisper
@@ -243,7 +239,7 @@ export default function WhisperCard({
                     type="button"
                     onClick={handleDeleteClick}
                     disabled={isDeleting}
-                    className="w-full flex items-center gap-2 px-3 py-2 hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 dark:text-red-400 text-left"
+                    className="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-[var(--nb-coral)] hover:text-[var(--nb-ink)] text-left transition-colors cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Delete whisper
@@ -253,7 +249,7 @@ export default function WhisperCard({
                   <button
                     type="button"
                     onClick={handleBlockClick}
-                    className="w-full flex items-center gap-2 px-3 py-2 hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 dark:text-red-400 text-left"
+                    className="w-full flex items-center gap-2 px-3.5 py-2 hover:bg-[var(--nb-coral)] hover:text-[var(--nb-ink)] text-left transition-colors cursor-pointer"
                   >
                     <Ban className="h-3.5 w-3.5" />
                     Block @{whisper.user?.username}
@@ -265,7 +261,7 @@ export default function WhisperCard({
         </div>
       </CardHeader>
 
-      <CardContent className="pb-4 px-5">
+      <CardContent className="pb-3 px-5">
         {actionError && (
           <Alert variant="destructive" className="mb-3 py-2 text-xs">
             <AlertDescription>{actionError}</AlertDescription>
@@ -273,7 +269,7 @@ export default function WhisperCard({
         )}
 
         {isEditing ? (
-          <form onSubmit={handleSaveEdit} className="space-y-2">
+          <form onSubmit={handleSaveEdit} className="space-y-2.5">
             <Textarea
               value={editContent}
               onChange={(e) => setEditContent(e.target.value)}
@@ -284,14 +280,14 @@ export default function WhisperCard({
               autoFocus
             />
             <div className="flex items-center justify-between">
-              <span className="text-xs text-neo-muted">
+              <span className="text-xs font-mono-label font-bold text-muted-foreground">
                 {280 - editContent.length} remaining
               </span>
               <div className="flex gap-2">
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => {
                     setIsEditing(false);
                     setActionError("");
@@ -307,86 +303,76 @@ export default function WhisperCard({
             </div>
           </form>
         ) : (
-          <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-neo-primary">
+          <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-foreground">
             {whisper.content}
           </p>
         )}
       </CardContent>
 
-      <CardFooter className="pt-3 px-5 pb-4 flex items-center gap-3">
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleLike}
-            disabled={isLiking || isDisliking}
-            aria-label="Like whisper"
-            className={`gap-1.5 h-8 px-2.5 transition-all btn-neo ${
-              hasLiked
-                ? "bg-violet-50 dark:bg-violet-950/30 text-violet-600 dark:text-violet-400 hover:bg-violet-100 dark:hover:bg-violet-950/50"
-                : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
-            } ${justLiked ? "animate-pulse-subtle" : ""}`}
-          >
-            <ThumbsUp
-              className={`h-3.5 w-3.5 ${hasLiked ? "fill-current" : ""}`}
-            />
-            <span className="text-xs font-medium">
-              {whisper.likeCount || 0}
-            </span>
-          </Button>
+      <CardFooter className="pt-2 px-5 pb-4 flex items-center gap-2 flex-wrap">
+        <button
+          type="button"
+          onClick={handleLike}
+          disabled={isLiking || isDisliking}
+          aria-label="Like whisper"
+          aria-pressed={hasLiked}
+          className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full border-2 font-mono-label font-bold text-xs transition-[translate,background-color,box-shadow] duration-150 cursor-pointer disabled:opacity-50 ${
+            hasLiked
+              ? "bg-[var(--nb-mint)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[2px_2px_0_var(--nb-ink)]"
+              : "bg-secondary text-secondary-foreground border-[var(--nb-border-color)] hover:bg-[var(--nb-mint)]/50"
+          } ${justLiked ? "animate-pulse-subtle" : ""}`}
+        >
+          <ThumbsUp
+            className={`h-3.5 w-3.5 ${hasLiked ? "fill-current" : ""}`}
+          />
+          <span>{whisper.likeCount || 0}</span>
+        </button>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleDislike}
-            disabled={isLiking || isDisliking}
-            aria-label="Dislike whisper"
-            className={`gap-1.5 h-8 px-2.5 transition-all btn-neo ${
-              hasDisliked
-                ? "bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/50"
-                : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
-            } ${justDisliked ? "animate-pulse-subtle" : ""}`}
-          >
-            <ThumbsDown
-              className={`h-3.5 w-3.5 ${hasDisliked ? "fill-current" : ""}`}
-            />
-            <span className="text-xs font-medium">
-              {whisper.dislikeCount || 0}
-            </span>
-          </Button>
-        </div>
+        <button
+          type="button"
+          onClick={handleDislike}
+          disabled={isLiking || isDisliking}
+          aria-label="Dislike whisper"
+          aria-pressed={hasDisliked}
+          className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full border-2 font-mono-label font-bold text-xs transition-[translate,background-color,box-shadow] duration-150 cursor-pointer disabled:opacity-50 ${
+            hasDisliked
+              ? "bg-[var(--nb-coral)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[2px_2px_0_var(--nb-ink)]"
+              : "bg-secondary text-secondary-foreground border-[var(--nb-border-color)] hover:bg-[var(--nb-coral)]/50"
+          } ${justDisliked ? "animate-pulse-subtle" : ""}`}
+        >
+          <ThumbsDown
+            className={`h-3.5 w-3.5 ${hasDisliked ? "fill-current" : ""}`}
+          />
+          <span>{whisper.dislikeCount || 0}</span>
+        </button>
 
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-background neo-border shadow-sm">
-          <span
-            className={`text-xs font-medium ${
-              whisper.points > 0
-                ? "text-emerald-600 dark:text-emerald-400"
-                : whisper.points < 0
-                ? "text-red-600 dark:text-red-400"
-                : "text-neo-secondary"
-            }`}
-          >
-            {whisper.points > 0 ? "+" : ""}
-            {whisper.points || 0}
-          </span>
-        </div>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setShowComments((prev) => !prev)}
-          aria-label="Toggle comments"
-          className={`gap-1.5 h-8 px-2.5 ml-auto transition-colors ${
-            showComments
-              ? "bg-zinc-100 dark:bg-zinc-900"
-              : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+        <span
+          className={`inline-flex items-center min-h-[34px] px-3 py-1 rounded-full border-2 font-mono-label font-bold text-xs ${
+            whisper.points > 0
+              ? "bg-[var(--nb-butter)] text-[var(--nb-ink)] border-[var(--nb-ink)]"
+              : whisper.points < 0
+              ? "bg-[var(--nb-peach)] text-[var(--nb-ink)] border-[var(--nb-ink)]"
+              : "bg-card text-foreground border-[var(--nb-border-color)]"
           }`}
         >
-          <MessageCircle className="h-3.5 w-3.5 text-neo-muted" />
-          <span className="text-xs font-medium text-neo-secondary">
-            {whisper.comments?.length || 0}
-          </span>
-        </Button>
+          {whisper.points > 0 ? "+" : ""}
+          {whisper.points || 0} pts
+        </span>
+
+        <button
+          type="button"
+          onClick={() => setShowComments((prev) => !prev)}
+          aria-label="Toggle comments"
+          aria-expanded={showComments}
+          className={`ml-auto inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full border-2 font-mono-label font-bold text-xs transition-colors cursor-pointer ${
+            showComments
+              ? "bg-[var(--nb-butter)] text-[var(--nb-ink)] border-[var(--nb-ink)] shadow-[2px_2px_0_var(--nb-ink)]"
+              : "bg-card text-foreground border-[var(--nb-border-color)] hover:bg-[var(--nb-sky)] hover:text-[var(--nb-ink)]"
+          }`}
+        >
+          <MessageCircle className="h-3.5 w-3.5" />
+          <span>{whisper.comments?.length || 0}</span>
+        </button>
       </CardFooter>
 
       {showComments && (

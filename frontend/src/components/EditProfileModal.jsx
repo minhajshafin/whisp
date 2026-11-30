@@ -89,7 +89,12 @@ export default function EditProfileModal({ isOpen, onClose, profile, onSave }) {
     <Dialog open={isOpen} onOpenChange={handleCancel}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Edit Profile</DialogTitle>
+          <span className="nb-pill px-3 py-0.5 text-[11px] bg-[var(--nb-butter)] w-fit mb-1">
+            EDIT PROFILE
+          </span>
+          <DialogTitle className="font-display text-2xl font-extrabold">
+            Update your details
+          </DialogTitle>
           <DialogDescription>
             Update your profile information visible to your friends.
           </DialogDescription>
@@ -103,8 +108,11 @@ export default function EditProfileModal({ isOpen, onClose, profile, onSave }) {
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="username">
-              Username <span className="text-red-500">*</span>
+            <Label
+              htmlFor="username"
+              className="font-mono-label text-xs font-bold uppercase"
+            >
+              Username <span className="text-[var(--nb-coral)]">*</span>
             </Label>
             <Input
               id="username"
@@ -116,13 +124,18 @@ export default function EditProfileModal({ isOpen, onClose, profile, onSave }) {
               maxLength={32}
               required
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs font-mono-label text-muted-foreground">
               {formData.username.length}/32 characters
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="bio">Bio</Label>
+            <Label
+              htmlFor="bio"
+              className="font-mono-label text-xs font-bold uppercase"
+            >
+              Bio
+            </Label>
             <Textarea
               id="bio"
               name="bio"
@@ -134,13 +147,18 @@ export default function EditProfileModal({ isOpen, onClose, profile, onSave }) {
               rows={3}
               className="resize-none"
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs font-mono-label text-muted-foreground">
               {formData.bio.length}/160 characters
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="avatar">Avatar URL</Label>
+            <Label
+              htmlFor="avatar"
+              className="font-mono-label text-xs font-bold uppercase"
+            >
+              Avatar URL
+            </Label>
             <Input
               id="avatar"
               name="avatar"
